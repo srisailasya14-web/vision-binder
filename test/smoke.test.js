@@ -167,3 +167,74 @@ test("serves the binder securely and persists authenticated account state", asyn
   const restored = await fetch(`${baseUrl}/api/state`, { headers: { cookie: loginCookie } });
   assert.deepEqual((await restored.json()).state.progress, {});
 });
+
+test("supports the managed SQLite client adapter", async () => {
+  const port = await unusedPort();
+  const remoteUrl = `file:${path.join(tempDirectory, "managed.sqlite").replace(/\\/g, "/")}`;
+  const remoteServer = spawn(process.execPath, [path.join(projectRoot, "server.js")], {
+    cwd: projectRoot,
+    env: {
+      ...process.env,
+      PORT: String(port),
+      SQLITE_PATH: path.join(tempDirectory, "unused-local.sqlite"),
+      TURSO_DATABASE_URL: remoteUrl,
+      TURSO_AUTH_TOKEN: "",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let output = "";
+  remoteServer.stdout.on("data", (chunk) => { output += chunk.toString(); });
+  remoteServer.stderr.on("data", (chunk) => { output += chunk.toString(); });
+  const remoteUrlBase = `http://127.0.0.1:${port}`;
+
+  try {
+    let ready = false;
+    for (let attempt = 0; attempt < 80; attempt++) {
+      if (remoteServer.exitCode !== null) break;
+      try {
+        const response = await fetch(`${remoteUrlBase}/api/health`);
+        if (response.ok) {
+          ready = true;
+          break;
+        }
+      } catch {}
+      await wait(100);
+    }
+    assert.ok(ready, `managed SQLite adapter did not start:\n${output}`);
+
+    const signup = await fetch(`${remoteUrlBase}/api/signup`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: `managed-${Date.now()}@example.test`, password: "managed-test-password" }),
+    });
+    assert.equal(signup.status, 201, output);
+    const duplicateEmail = `managed-duplicate-${Date.now()}@example.test`;
+    const firstDuplicate = await fetch(`${remoteUrlBase}/api/signup`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: duplicateEmail, password: "managed-test-password" }),
+    });
+    assert.equal(firstDuplicate.status, 201, output);
+    const actualDuplicate = await fetch(`${remoteUrlBase}/api/signup`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: duplicateEmail, password: "managed-test-password" }),
+    });
+    assert.equal(actualDuplicate.status, 409, output);
+    const cookie = signup.headers.get("set-cookie").split(";")[0];
+    const saved = await fetch(`${remoteUrlBase}/api/state`, {
+      method: "PUT",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ state: { goals: [], days: {}, logs: [], progress: {} } }),
+    });
+    assert.equal(saved.status, 200, output);
+    assert.deepEqual((await saved.json()).state.days, {});
+    assert.ok(fs.existsSync(path.join(tempDirectory, "managed.sqlite")));
+  } finally {
+    if (remoteServer.exitCode === null) {
+      const exited = new Promise((resolve) => remoteServer.once("exit", resolve));
+      remoteServer.kill();
+      await Promise.race([exited, wait(2000)]);
+    }
+  }
+});

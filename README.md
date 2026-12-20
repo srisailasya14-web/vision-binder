@@ -11,7 +11,7 @@ A personal, offline-friendly vision binder built with Node.js, Express, SQLite, 
 5. Open [http://localhost:3000](http://localhost:3000).
 6. Create an account with an email address and a password of at least 10 characters.
 
-The SQLite database is created in `data/vision-binder.sqlite` the first time the server starts. It uses a WebAssembly SQLite runtime, so it does not need a native compiler. Writes are saved to the `.sqlite` file. Set `SQLITE_PATH` to choose another location. Keep the database file private and back it up if you self-host.
+For local development, the SQLite database is created in `data/vision-binder.sqlite` using a WebAssembly SQLite runtime; no native compiler is needed. Set `SQLITE_PATH` to choose another local file. To use the hosted database locally, set both `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`.
 
 Run `npm test` for the HTTP/authentication/state smoke test and `npm run check` for the server syntax check.
 
@@ -29,13 +29,21 @@ Run `npm test` for the HTTP/authentication/state smoke test and `npm run check` 
 
 ## deploy on Render
 
-The included `render.yaml` configures a Node web service and a persistent disk mounted at `/var/data`. Create a new Blueprint from this repository in Render. The database is stored at `/var/data/vision-binder.sqlite`; the production cookie is marked Secure and requires HTTPS.
+The included `render.yaml` configures a free Render web service and asks for the two managed database credentials during Blueprint setup. Render's free filesystem is temporary, so the app uses a hosted SQLite-compatible Turso database instead of a disk.
+
+1. Create a free database at [Turso](https://turso.tech/), using its dashboard or CLI.
+2. Copy the database URL (usually starts with `libsql://`) and create a database auth token. Keep the token private.
+3. In Render, choose **New → Blueprint**, select this repository, and apply `render.yaml`.
+4. When prompted, enter `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. If the service already exists, add both under **Environment** instead.
+5. Redeploy. The service should log `connected to the managed SQLite database`; `/api/health` is its health check.
+
+Do not put the database token in source control or share it publicly. The production session cookie is marked Secure and requires HTTPS.
 
 ## project files
 
-- `server.js` — Express API, authentication, sessions, SQLite schema, and static hosting.
+- `server.js` — Express API, authentication, sessions, local SQLite / hosted Turso database, and static hosting.
 - `test/smoke.test.js` — local HTTP, security-header, authentication, and state-persistence smoke test.
 - `package.json` — runtime requirements and commands.
 - `public/index.html` — responsive binder interface and browser-side planning/sync logic.
 - `public/sw.js` — offline cache for the static binder shell; API data is never cached there.
-- `render.yaml` — Render web service and persistent disk configuration.
+- `render.yaml` — Render free web service and managed database environment variables.

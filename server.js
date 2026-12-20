@@ -7,76 +7,89 @@ const { promisify } = require("node:util");
 const express = require("express");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
+const { createClient } = require("@libsql/client");
 const initSqlJs = require("sql.js");
 
 const scrypt = promisify(crypto.scrypt);
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_FILE = process.env.SQLITE_PATH || path.join(__dirname, "data", "vision-binder.sqlite");
+const TURSO_URL = process.env.TURSO_DATABASE_URL;
+const TURSO_AUTH_TOKEN = process.env.TURSO_AUTH_TOKEN;
 const SESSION_DAYS = 30;
 
-fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
 let sqlite;
+let turso;
 function persistSqlite() {
   const temporaryFile = `${DATA_FILE}.tmp`;
   fs.writeFileSync(temporaryFile, Buffer.from(sqlite.export()));
   fs.renameSync(temporaryFile, DATA_FILE);
 }
 const db = {
-  exec(sql) {
-    sqlite.exec(sql);
+  async get(sql, ...parameters) {
+    if (turso) {
+      const result = await turso.execute({ sql, args: parameters });
+      return result.rows[0];
+    }
+    const statement = sqlite.prepare(sql);
+    try {
+      statement.bind(parameters);
+      return statement.step() ? statement.getAsObject() : undefined;
+    } finally {
+      statement.free();
+    }
+  },
+  async run(sql, ...parameters) {
+    if (turso) {
+      const result = await turso.execute({ sql, args: parameters });
+      return { changes: Number(result.rowsAffected || 0) };
+    }
+    sqlite.run(sql, parameters);
+    const changes = sqlite.getRowsModified();
     persistSqlite();
-  },
-  pragma(value) {
-    sqlite.run(`PRAGMA ${value}`);
-  },
-  prepare(sql) {
-    return {
-      get(...parameters) {
-        const statement = sqlite.prepare(sql);
-        try {
-          statement.bind(parameters);
-          return statement.step() ? statement.getAsObject() : undefined;
-        } finally {
-          statement.free();
-        }
-      },
-      run(...parameters) {
-        sqlite.run(sql, parameters);
-        const changes = sqlite.getRowsModified();
-        persistSqlite();
-        return { changes };
-      },
-    };
+    return { changes };
   },
 };
 
 async function initializeDatabase() {
+  if ((TURSO_URL && !TURSO_AUTH_TOKEN && !TURSO_URL.startsWith("file:")) || (!TURSO_URL && TURSO_AUTH_TOKEN)) {
+    throw new Error("set both TURSO_DATABASE_URL and TURSO_AUTH_TOKEN, or neither");
+  }
+  const schema = [
+    `CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE,
+      salt TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS sessions (
+      token_hash TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at INTEGER NOT NULL
+    )`,
+    "CREATE INDEX IF NOT EXISTS sessions_user_id ON sessions(user_id)",
+    `CREATE TABLE IF NOT EXISTS user_state (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      state_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+  ];
+  if (TURSO_URL) {
+    turso = createClient({ url: TURSO_URL, authToken: TURSO_AUTH_TOKEN });
+    for (const statement of schema) await turso.execute(statement);
+    await turso.execute("SELECT 1");
+    console.log("connected to the managed SQLite database");
+    return;
+  }
+  fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
   const SQL = await initSqlJs({ locateFile: (file) => path.join(path.dirname(require.resolve("sql.js")), file) });
   sqlite = fs.existsSync(DATA_FILE)
     ? new SQL.Database(new Uint8Array(fs.readFileSync(DATA_FILE)))
     : new SQL.Database();
   sqlite.run("PRAGMA foreign_keys = ON");
   sqlite.run("PRAGMA journal_mode = DELETE");
-  db.exec(`
-  CREATE TABLE IF NOT EXISTS users (
-    id TEXT PRIMARY KEY,
-    email TEXT NOT NULL UNIQUE,
-    salt TEXT NOT NULL,
-    password_hash TEXT NOT NULL,
-    created_at TEXT NOT NULL
-  );
-  CREATE TABLE IF NOT EXISTS sessions (
-    token_hash TEXT PRIMARY KEY,
-    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    expires_at INTEGER NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS sessions_user_id ON sessions(user_id);
-  CREATE TABLE IF NOT EXISTS user_state (
-    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-    state_json TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-  );
-`);
+  for (const statement of schema) sqlite.run(statement);
+  persistSqlite();
 }
 
 const app = express();
@@ -136,19 +149,22 @@ function readCookie(header, key) {
   }
 }
 
-function requireUser(req, res, next) {
-  const token = readCookie(req.headers.cookie, "vb_session");
-  if (!token) return res.status(401).json({ error: "sign in to sync your binder" });
-  const session = db
-    .prepare("SELECT user_id, expires_at FROM sessions WHERE token_hash = ?")
-    .get(hashToken(token));
-  if (!session || session.expires_at <= Date.now()) {
-    if (session) db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashToken(token));
-    res.clearCookie("vb_session", cookieOptions(0));
-    return res.status(401).json({ error: "your session expired; please sign in again" });
+async function requireUser(req, res, next) {
+  try {
+    const token = readCookie(req.headers.cookie, "vb_session");
+    if (!token) return res.status(401).json({ error: "sign in to sync your binder" });
+    const tokenHash = hashToken(token);
+    const session = await db.get("SELECT user_id, expires_at FROM sessions WHERE token_hash = ?", tokenHash);
+    if (!session || session.expires_at <= Date.now()) {
+      if (session) await db.run("DELETE FROM sessions WHERE token_hash = ?", tokenHash);
+      res.clearCookie("vb_session", cookieOptions(0));
+      return res.status(401).json({ error: "your session expired; please sign in again" });
+    }
+    req.userId = session.user_id;
+    return next();
+  } catch (error) {
+    return next(error);
   }
-  req.userId = session.user_id;
-  next();
 }
 
 function validEmail(value) {
@@ -227,7 +243,7 @@ function mergeStates(existing, incoming) {
 async function createSession(userId, res) {
   const token = crypto.randomBytes(32).toString("base64url");
   const expiresAt = Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000;
-  db.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)").run(
+  await db.run("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
     hashToken(token),
     userId,
     expiresAt,
@@ -249,7 +265,7 @@ app.post("/api/signup", authLimiter, async (req, res, next) => {
     const passwordHash = await scrypt(password, salt, 64);
     const userId = crypto.randomUUID();
     try {
-      db.prepare("INSERT INTO users (id, email, salt, password_hash, created_at) VALUES (?, ?, ?, ?, ?)").run(
+      await db.run("INSERT INTO users (id, email, salt, password_hash, created_at) VALUES (?, ?, ?, ?, ?)",
         userId,
         email,
         salt.toString("base64"),
@@ -276,7 +292,7 @@ app.post("/api/login", authLimiter, async (req, res, next) => {
     if (!validEmail(email) || typeof password !== "string" || password.length > 256) {
       return res.status(400).json({ error: "enter your email and password" });
     }
-    const user = db.prepare("SELECT id, salt, password_hash FROM users WHERE email = ?").get(email);
+    const user = await db.get("SELECT id, salt, password_hash FROM users WHERE email = ?", email);
     if (!user) return res.status(401).json({ error: "email or password is not correct" });
     const candidate = Buffer.from(await scrypt(password, Buffer.from(user.salt, "base64"), 64));
     const expected = Buffer.from(user.password_hash, "base64");
@@ -290,61 +306,77 @@ app.post("/api/login", authLimiter, async (req, res, next) => {
   }
 });
 
-app.post("/api/logout", (req, res) => {
-  const token = readCookie(req.headers.cookie, "vb_session");
-  if (token) db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashToken(token));
-  res.clearCookie("vb_session", cookieOptions(0));
-  res.status(204).end();
-});
-
-app.get("/api/session", (req, res) => {
-  const token = readCookie(req.headers.cookie, "vb_session");
-  if (!token) return res.json({ authenticated: false });
-  const tokenHash = hashToken(token);
-  const session = db.prepare("SELECT user_id, expires_at FROM sessions WHERE token_hash = ?").get(tokenHash);
-  if (!session || session.expires_at <= Date.now()) {
-    if (session) db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(tokenHash);
-    res.clearCookie("vb_session", cookieOptions(0));
-    return res.json({ authenticated: false });
-  }
-  const user = db.prepare("SELECT email FROM users WHERE id = ?").get(session.user_id);
-  if (!user) return res.json({ authenticated: false });
-  res.json({ authenticated: true, email: user.email });
-});
-
-app.get("/api/state", requireUser, (req, res) => {
-  const row = db.prepare("SELECT state_json FROM user_state WHERE user_id = ?").get(req.userId);
-  if (!row) return res.json({ state: null });
+app.post("/api/logout", async (req, res, next) => {
   try {
-    return res.json({ state: JSON.parse(row.state_json) });
+    const token = readCookie(req.headers.cookie, "vb_session");
+    if (token) await db.run("DELETE FROM sessions WHERE token_hash = ?", hashToken(token));
+    res.clearCookie("vb_session", cookieOptions(0));
+    res.status(204).end();
   } catch (error) {
-    console.error("Could not read saved account state:", error);
-    return res.status(500).json({ error: "saved binder data could not be read" });
+    next(error);
   }
 });
 
-app.put("/api/state", requireUser, (req, res) => {
-  if (!isRecord(req.body.state)) return res.status(400).json({ error: "binder state must be an object" });
-  const stateText = JSON.stringify(req.body.state);
-  if (Buffer.byteLength(stateText, "utf8") > 10 * 1024 * 1024) {
-    return res.status(413).json({ error: "binder data is too large to sync" });
-  }
-  const row = db.prepare("SELECT state_json FROM user_state WHERE user_id = ?").get(req.userId);
-  let state = req.body.state;
-  if (row) {
-    try {
-      state = mergeStates(JSON.parse(row.state_json), state);
-    } catch (error) {
-      console.error("Could not merge saved account state:", error);
-      return res.status(500).json({ error: "saved binder data could not be merged" });
+app.get("/api/session", async (req, res, next) => {
+  try {
+    const token = readCookie(req.headers.cookie, "vb_session");
+    if (!token) return res.json({ authenticated: false });
+    const tokenHash = hashToken(token);
+    const session = await db.get("SELECT user_id, expires_at FROM sessions WHERE token_hash = ?", tokenHash);
+    if (!session || session.expires_at <= Date.now()) {
+      if (session) await db.run("DELETE FROM sessions WHERE token_hash = ?", tokenHash);
+      res.clearCookie("vb_session", cookieOptions(0));
+      return res.json({ authenticated: false });
     }
+    const user = await db.get("SELECT email FROM users WHERE id = ?", session.user_id);
+    if (!user) return res.json({ authenticated: false });
+    res.json({ authenticated: true, email: user.email });
+  } catch (error) {
+    next(error);
   }
-  const now = new Date().toISOString();
-  db.prepare(`
-    INSERT INTO user_state (user_id, state_json, updated_at) VALUES (?, ?, ?)
-    ON CONFLICT(user_id) DO UPDATE SET state_json = excluded.state_json, updated_at = excluded.updated_at
-  `).run(req.userId, JSON.stringify(state), now);
-  res.json({ state });
+});
+
+app.get("/api/state", requireUser, async (req, res, next) => {
+  try {
+    const row = await db.get("SELECT state_json FROM user_state WHERE user_id = ?", req.userId);
+    if (!row) return res.json({ state: null });
+    try {
+      return res.json({ state: JSON.parse(row.state_json) });
+    } catch (error) {
+      console.error("Could not read saved account state:", error);
+      return res.status(500).json({ error: "saved binder data could not be read" });
+    }
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.put("/api/state", requireUser, async (req, res, next) => {
+  try {
+    if (!isRecord(req.body.state)) return res.status(400).json({ error: "binder state must be an object" });
+    const stateText = JSON.stringify(req.body.state);
+    if (Buffer.byteLength(stateText, "utf8") > 10 * 1024 * 1024) {
+      return res.status(413).json({ error: "binder data is too large to sync" });
+    }
+    const row = await db.get("SELECT state_json FROM user_state WHERE user_id = ?", req.userId);
+    let state = req.body.state;
+    if (row) {
+      try {
+        state = mergeStates(JSON.parse(row.state_json), state);
+      } catch (error) {
+        console.error("Could not merge saved account state:", error);
+        return res.status(500).json({ error: "saved binder data could not be merged" });
+      }
+    }
+    const now = new Date().toISOString();
+    await db.run(`
+      INSERT INTO user_state (user_id, state_json, updated_at) VALUES (?, ?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET state_json = excluded.state_json, updated_at = excluded.updated_at
+    `, req.userId, JSON.stringify(state), now);
+    res.json({ state });
+  } catch (error) {
+    next(error);
+  }
 });
 
 app.get("*", (req, res, next) => {

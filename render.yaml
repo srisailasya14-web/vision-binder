@@ -2,16 +2,13 @@ services:
   - type: web
     name: vision-binder-2027
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /api/health
-    disk:
-      name: vision-binder-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production
-      - key: SQLITE_PATH
-        value: /var/data/vision-binder.sqlite
+      - key: TURSO_DATABASE_URL
+        value: libsql://vision-blender-srisailasya14-web.aws-us-west-2.turso.io
+       
