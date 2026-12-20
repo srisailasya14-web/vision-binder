@@ -1,0 +1,1513 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f4f3ef">
+    <meta name="description" content="a quiet, personal vision binder for 2027">
+    <title>your vision · 2027</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,400;1,500&family=DM+Mono:wght@400;500&family=IM+Fell+English:ital@0;1&family=Pinyon+Script&display=swap" rel="stylesheet">
+    <style>
+      :root {
+        --paper: #F4F3EF;
+        --ink: #292725;
+        --muted: #77736f;
+        --rule: rgba(41, 39, 37, .2);
+        --oxblood: #6B1E1E;
+        --serif: "IM Fell English", Georgia, serif;
+        --script: "Pinyon Script", cursive;
+        --mono: "DM Mono", monospace;
+        --quiet: "Cormorant Garamond", Georgia, serif;
+      }
+      * { box-sizing: border-box; }
+      html { min-width: 320px; background: #d7dce5; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        color: var(--ink);
+        font-family: var(--serif);
+        background:
+          radial-gradient(ellipse at 14% 12%, rgba(196, 198, 226, .82), transparent 34%),
+          radial-gradient(ellipse at 82% 18%, rgba(218, 228, 233, .9), transparent 30%),
+          radial-gradient(ellipse at 61% 83%, rgba(200, 202, 215, .72), transparent 36%),
+          linear-gradient(135deg, #dce0e9, #e8e8e4 47%, #d9e0e4);
+        background-attachment: fixed;
+      }
+      body::before {
+        position: fixed;
+        z-index: 0;
+        inset: 0;
+        pointer-events: none;
+        content: "";
+        opacity: .14;
+        filter: url(#paper-noise);
+      }
+      button, input, select { font: inherit; }
+      button { color: inherit; }
+      .noise-defs { position: fixed; width: 0; height: 0; overflow: hidden; }
+      .app-shell { position: relative; z-index: 1; min-height: 100vh; padding: 34px 18px; }
+      .binder {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 42px minmax(0, 1fr);
+        width: min(1100px, 100%);
+        min-height: 740px;
+        margin: 0 auto;
+        align-items: stretch;
+      }
+      .sheet {
+        position: relative;
+        min-width: 0;
+        min-height: 740px;
+        padding: 38px 42px 34px;
+        overflow: hidden;
+        border: 1px solid rgba(41, 39, 37, .16);
+        background: var(--paper);
+      }
+      .left-sheet { border-radius: 2px 0 0 2px; }
+      .right-sheet { overflow-y: auto; border-radius: 0 2px 2px 0; }
+      .spine {
+        position: relative;
+        z-index: 2;
+        background: linear-gradient(90deg, rgba(41,39,37,.1), var(--paper) 35%, var(--paper) 65%, rgba(41,39,37,.1));
+      }
+      .ring {
+        position: absolute;
+        z-index: 3;
+        width: 28px;
+        height: 60px;
+        border: 2px solid #aaa9a5;
+        border-left-color: #deddd9;
+        border-radius: 50%;
+        background: linear-gradient(90deg, #b9b8b4, #f8f7f3 44%, #969590);
+        box-shadow: inset 0 0 0 2px rgba(255,255,255,.55);
+      }
+      .spine .ring { left: 7px; transform: rotate(90deg); }
+      .spine .ring:nth-child(1) { top: 76px; }
+      .spine .ring:nth-child(2) { top: 248px; }
+      .spine .ring:nth-child(3) { top: 420px; }
+      .spine .ring:nth-child(4) { top: 592px; }
+      .top-rings { display: none; }
+      .script { font-family: var(--script); font-weight: 400; }
+      .quiet { color: var(--muted); font-family: var(--quiet); font-style: italic; }
+      .label {
+        font-family: var(--mono);
+        font-size: 9px;
+        font-weight: 500;
+        letter-spacing: .14em;
+        text-transform: uppercase;
+      }
+      .button {
+        min-height: 34px;
+        padding: 7px 12px;
+        border: 1px solid var(--rule);
+        border-radius: 2px;
+        background: transparent;
+        cursor: pointer;
+        transition: border-color .16s ease, color .16s ease, background .16s ease;
+      }
+      .button:hover, .button:focus-visible { border-color: var(--oxblood); color: var(--oxblood); outline: none; }
+      .button.primary { border-color: var(--oxblood); color: var(--paper); background: var(--oxblood); }
+      .button.primary:hover { color: var(--oxblood); background: transparent; }
+      .button.text-button { min-height: 26px; padding: 3px 6px; border: 0; color: var(--muted); }
+      .button.text-button:hover { color: var(--oxblood); }
+      .quiet-rule { height: 1px; border: 0; background: var(--rule); }
+      .page-mark {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 24px;
+        color: var(--muted);
+      }
+      .menu-wrap { position: relative; z-index: 5; }
+      .menu-button { display: none; padding: 4px 8px; }
+      .page-menu {
+        position: absolute;
+        top: 34px;
+        right: 0;
+        display: none;
+        min-width: 142px;
+        padding: 5px;
+        border: 1px solid var(--rule);
+        background: var(--paper);
+      }
+      .page-menu.open { display: grid; }
+      .page-menu button { width: 100%; padding: 9px 10px; border: 0; background: transparent; text-align: left; cursor: pointer; }
+      .page-menu button:hover { color: var(--oxblood); }
+      .right-sheet .menu-button { display: none; }
+      .right-sheet .page-menu { position: static; display: flex; min-width: 0; gap: 4px; padding: 0; border: 0; background: transparent; }
+      .right-sheet .page-menu button {
+        width: auto;
+        padding: 5px 8px;
+        border-bottom: 1px solid transparent;
+        color: var(--ink);
+        font-family: var(--mono);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+      }
+      .right-sheet .page-menu button:hover,
+      .right-sheet .page-menu button:focus-visible { border-bottom-color: var(--oxblood); color: var(--oxblood); outline: none; }
+      .right-sheet .page-menu button[aria-current="page"] { border-bottom-color: var(--oxblood); color: var(--oxblood); }
+      .cover-title { margin: 23px 0 20px; text-align: center; }
+      .cover-title .script-line { display: block; font-size: clamp(58px, 7vw, 80px); line-height: .78; }
+      .cover-title .year { display: block; margin: 8px 0 2px; font-size: 30px; line-height: 1; }
+      .photo-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 0 auto 22px; }
+      .photo-tile {
+        position: relative;
+        grid-column: span 2;
+        aspect-ratio: 1.18 / 1;
+        overflow: hidden;
+        border: 1px solid var(--rule);
+        background: rgba(255,255,255,.35);
+      }
+      .photo-tile:nth-child(4) { grid-column: 2 / span 2; }
+      .photo-tile:nth-child(5) { grid-column: 4 / span 2; }
+      .photo-tile img { width: 100%; height: 100%; object-fit: cover; }
+      .photo-empty {
+        display: grid;
+        width: 100%;
+        height: 100%;
+        place-items: center;
+        border: 0;
+        color: var(--muted);
+        background: transparent;
+        font-family: var(--quiet);
+        font-style: italic;
+        cursor: pointer;
+      }
+      .photo-empty:hover { color: var(--oxblood); }
+      .photo-swap {
+        position: absolute;
+        right: 5px;
+        bottom: 5px;
+        padding: 4px 6px;
+        border: 0;
+        color: var(--paper);
+        background: rgba(41,39,37,.68);
+        font-family: var(--mono);
+        font-size: 8px;
+        letter-spacing: .1em;
+        text-transform: uppercase;
+        cursor: pointer;
+      }
+      .cover-list { display: grid; gap: 3px; }
+      .cover-goal {
+        display: grid;
+        grid-template-columns: 24px 1fr auto auto;
+        gap: 8px;
+        min-height: 38px;
+        align-items: center;
+        border-bottom: 1px solid var(--rule);
+      }
+      .cover-number { color: var(--oxblood); font-size: 14px; }
+      .cover-goal-name { font-size: 19px; line-height: 1; }
+      .deadline { color: var(--muted); font-family: var(--quiet); font-size: 13px; font-style: italic; }
+      .pill {
+        padding: 5px 9px;
+        border: 1px solid var(--rule);
+        border-radius: 20px;
+        color: var(--muted);
+        background: transparent;
+        font-family: var(--mono);
+        font-size: 10px;
+        font-weight: 500;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        cursor: pointer;
+      }
+      .pill:hover { border-color: var(--oxblood); color: var(--oxblood); }
+      .paper-footer { position: absolute; right: 42px; bottom: 16px; left: 42px; color: var(--muted); text-align: center; }
+      .today-header { margin-top: 21px; }
+      .date-nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 8px; }
+      .day-step {
+        padding: 0 0 5px;
+        border: 0;
+        color: var(--muted);
+        background: transparent;
+        font-family: var(--quiet);
+        font-size: 14px;
+        font-style: italic;
+        cursor: pointer;
+      }
+      .day-step:first-child { text-align: left; }
+      .day-step:last-child { text-align: right; }
+      .day-step:hover { color: var(--oxblood); }
+      .big-date { margin: 0; font-size: clamp(33px, 4vw, 47px); font-weight: 400; line-height: .98; text-align: center; }
+      .today-script { margin: 13px 0 0; color: var(--oxblood); font-size: 39px; line-height: .9; text-align: center; }
+      .three-things { margin: 10px 0 16px; text-align: center; }
+      .day-cards { display: grid; gap: 10px; }
+      .action-card {
+        position: relative;
+        display: grid;
+        grid-template-columns: 35px minmax(0,1fr) auto;
+        gap: 11px;
+        width: 100%;
+        min-height: 92px;
+        padding: 13px 14px;
+        align-items: center;
+        border: 1px solid var(--rule);
+        background: transparent;
+        text-align: left;
+        cursor: pointer;
+      }
+      .action-card:hover { border-color: rgba(107,30,30,.6); }
+      .action-card.is-done { border-color: rgba(107,30,30,.48); }
+      .action-index { color: var(--muted); font-size: 15px; }
+      .action-copy { min-width: 0; }
+      .action-title { display: block; font-size: 19px; line-height: 1.18; }
+      .action-goal { display: block; margin-top: 6px; color: var(--muted); font-family: var(--script); font-size: 19px; line-height: 1; }
+      .action-time { align-self: start; color: var(--muted); font-family: var(--mono); font-size: 9px; letter-spacing: .08em; }
+      .done-stamp {
+        position: absolute;
+        right: 17px;
+        bottom: 9px;
+        color: var(--oxblood);
+        font-family: var(--mono);
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: .15em;
+        text-transform: uppercase;
+        transform: rotate(-8deg);
+      }
+      .streak-block { margin-top: 22px; }
+      .streak-top { display: flex; justify-content: space-between; align-items: baseline; }
+      .streak-count { color: var(--oxblood); font-size: 24px; }
+      .streak-dots { display: flex; gap: 9px; margin-top: 11px; }
+      .streak-dot { width: 8px; height: 8px; border: 1px solid var(--rule); border-radius: 50%; }
+      .streak-dot.complete { border-color: var(--oxblood); background: var(--oxblood); }
+      .streak-dot.today { outline: 1px solid var(--oxblood); outline-offset: 3px; }
+      .sync-status { margin-top: 17px; color: var(--muted); text-align: center; }
+      .content-page { display: none; }
+      .content-page.active { display: block; }
+      .page-heading { margin: 24px 0 4px; font-size: 40px; font-weight: 400; line-height: 1; }
+      .page-subtitle { margin: 0 0 21px; }
+      .goal-page-title { margin-top: 17px; color: var(--oxblood); font-size: 51px; line-height: .96; }
+      .ledger { margin-top: 23px; }
+      .ledger-row { padding: 13px 0 15px; border-top: 1px solid var(--rule); }
+      .ledger-row.current { color: var(--oxblood); }
+      .ledger-month { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+      .ledger-month-name { font-size: 20px; }
+      .ledger-focus { margin-top: 2px; font-size: 17px; }
+      .ledger-actions { display: grid; gap: 3px; margin: 8px 0 0; padding: 0 0 0 17px; color: var(--ink); }
+      .ledger-actions li { padding-left: 2px; font-size: 15px; line-height: 1.35; }
+      .log-list { display: grid; margin-top: 24px; }
+      .log-entry { display: grid; grid-template-columns: minmax(112px, 140px) 1fr; gap: 13px; padding: 12px 0; border-top: 1px solid var(--rule); }
+      .log-time { color: var(--muted); font-family: var(--mono); font-size: 9px; line-height: 1.6; }
+      .log-copy { font-size: 16px; line-height: 1.3; }
+      .edit-goal { display: grid; grid-template-columns: 82px 1fr; gap: 13px; padding: 15px 0; border-top: 1px solid var(--rule); }
+      .edit-photo { width: 82px; height: 82px; overflow: hidden; border: 1px solid var(--rule); }
+      .edit-photo img { width: 100%; height: 100%; object-fit: cover; }
+      .edit-photo button { width: 100%; height: 100%; padding: 3px; border: 0; background: transparent; color: var(--muted); font-family: var(--quiet); font-size: 12px; font-style: italic; cursor: pointer; }
+      .edit-fields { display: grid; grid-template-columns: 1fr 120px; gap: 9px; align-content: start; }
+      .edit-fields label { display: grid; gap: 4px; color: var(--muted); }
+      .field-label { font-family: var(--mono); font-size: 8px; letter-spacing: .1em; text-transform: uppercase; }
+      .edit-fields input, .edit-fields select, .auth-form input, .photo-link-input {
+        width: 100%;
+        min-height: 35px;
+        padding: 6px 8px;
+        border: 1px solid var(--rule);
+        border-radius: 0;
+        color: var(--ink);
+        background: transparent;
+      }
+      .edit-photo-controls { display: flex; gap: 5px; margin-top: 5px; }
+      .edit-photo-controls .button { min-height: 24px; padding: 3px 6px; font-size: 12px; }
+      .save-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-top: 16px; }
+      .account-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 24px; padding-top: 15px; border-top: 1px solid var(--rule); }
+      .account-email { flex: 1; min-width: 130px; color: var(--muted); overflow-wrap: anywhere; }
+      .empty-log { padding: 22px 0; color: var(--muted); }
+      .photo-modal, .auth-screen {
+        position: fixed;
+        z-index: 20;
+        inset: 0;
+        display: grid;
+        padding: 18px;
+        place-items: center;
+        background: rgba(35, 34, 34, .25);
+        backdrop-filter: blur(2px);
+      }
+      .photo-modal[hidden], .auth-screen[hidden] { display: none; }
+      .modal-paper, .auth-paper {
+        width: min(430px, 100%);
+        padding: 28px;
+        border: 1px solid var(--rule);
+        background: var(--paper);
+      }
+      .modal-title, .auth-title { margin: 0 0 6px; font-size: 27px; font-weight: 400; }
+      .photo-modal-actions { display: flex; flex-wrap: wrap; gap: 7px; margin: 14px 0; }
+      .spares-list { display: flex; flex-wrap: wrap; gap: 8px; }
+      .spare-thumb { width: 56px; height: 56px; padding: 0; overflow: hidden; border: 1px solid var(--rule); background: transparent; cursor: pointer; }
+      .spare-thumb img { width: 100%; height: 100%; object-fit: cover; }
+      .modal-close { float: right; }
+      .auth-screen { z-index: 30; }
+      .auth-paper { width: min(400px, 100%); padding: 34px; }
+      .auth-title { color: var(--oxblood); font-family: var(--script); font-size: 53px; line-height: 1; }
+      .auth-form { display: grid; gap: 10px; margin-top: 20px; }
+      .auth-form label { display: grid; gap: 5px; color: var(--muted); }
+      .auth-form .button { margin-top: 3px; }
+      .auth-switch { margin-top: 15px; text-align: center; }
+      .auth-error { min-height: 18px; margin: 8px 0 0; color: var(--oxblood); font-family: var(--quiet); font-size: 15px; font-style: italic; }
+      .offline-option { display: none; margin-top: 9px; text-align: center; }
+      .offline-option.visible { display: block; }
+      .toast {
+        position: fixed;
+        z-index: 40;
+        right: 18px;
+        bottom: 18px;
+        max-width: min(360px, calc(100vw - 36px));
+        padding: 10px 14px;
+        border: 1px solid var(--rule);
+        background: var(--paper);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity .2s ease;
+      }
+      .toast.visible { opacity: 1; }
+      .hidden-file { display: none; }
+      @media (max-width: 760px) {
+        .app-shell { padding: 12px 10px 22px; }
+        .binder { display: block; width: min(550px, 100%); min-height: 0; padding-top: 33px; }
+        .sheet { display: none; min-height: calc(100vh - 57px); padding: 23px 22px 35px; overflow-y: auto; border-radius: 2px; }
+        .right-sheet { display: block; }
+        .right-sheet .page-menu { position: absolute; top: 34px; right: 0; display: none; min-width: 142px; gap: 0; padding: 5px; border: 1px solid var(--rule); background: var(--paper); }
+        .right-sheet .page-menu.open { display: grid; }
+        .right-sheet .page-menu button { width: 100%; padding: 9px 10px; border-bottom: 0; font-family: var(--serif); font-size: 16px; font-weight: 400; letter-spacing: normal; text-align: left; text-transform: none; }
+        .right-sheet .menu-button { display: inline-block; }
+        body.mobile-cover .left-sheet { display: block; }
+        body.mobile-cover .right-sheet { display: none; }
+        .spine { display: none; }
+        .top-rings { position: absolute; z-index: 4; top: 0; left: 50%; display: flex; gap: min(24vw, 110px); transform: translateX(-50%); }
+        .top-rings .ring { position: relative; width: 24px; height: 47px; transform: rotate(90deg); }
+        .menu-button { display: inline-block; }
+        .cover-title { margin-top: 20px; }
+        .cover-title .script-line { font-size: 65px; }
+        .paper-footer { right: 22px; left: 22px; }
+        .today-header { margin-top: 15px; }
+        .action-card { min-height: 94px; }
+        .goal-page-title { font-size: 48px; }
+      }
+      @media (max-width: 430px) {
+        .app-shell { padding-right: 7px; padding-left: 7px; }
+        .sheet { padding-right: 17px; padding-left: 17px; }
+        .cover-goal { grid-template-columns: 20px 1fr auto; gap: 6px; }
+        .cover-goal .pill { grid-column: 2 / -1; justify-self: start; margin-bottom: 4px; }
+        .cover-goal-name { font-size: 18px; }
+        .action-card { grid-template-columns: 25px minmax(0,1fr) auto; gap: 8px; padding: 12px 10px; }
+        .action-title { font-size: 18px; }
+        .edit-goal { grid-template-columns: 64px 1fr; gap: 9px; }
+        .edit-photo { width: 64px; height: 64px; }
+        .edit-fields { grid-template-columns: 1fr; }
+        .edit-fields label:nth-child(2) { grid-template-columns: 1fr 1fr; align-items: center; }
+        .log-entry { grid-template-columns: 105px 1fr; gap: 8px; }
+      }
+    </style>
+  </head>
+  <body>
+    <svg class="noise-defs" aria-hidden="true">
+      <filter id="paper-noise">
+        <feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" stitchTiles="stitch" result="noise"/>
+        <feColorMatrix in="noise" type="saturate" values="0" result="gray-noise"/>
+        <feComponentTransfer in="gray-noise"><feFuncA type="table" tableValues="0 .14"/></feComponentTransfer>
+      </filter>
+    </svg>
+    <main class="app-shell">
+      <section class="binder" id="binder" hidden aria-label="your vision binder">
+        <div class="top-rings" aria-hidden="true"><i class="ring"></i><i class="ring"></i><i class="ring"></i></div>
+        <section class="sheet left-sheet" aria-label="binder cover">
+          <div class="page-mark">
+            <span class="label">vision binder · 2027</span>
+            <div class="menu-wrap">
+              <button class="button menu-button label" id="menu-button" aria-expanded="false" aria-label="open page menu">pages</button>
+              <nav class="page-menu" id="page-menu" aria-label="binder pages">
+                <button data-page="cover">cover</button>
+                <button data-page="today">today</button>
+                <button data-page="log">log</button>
+                <button data-page="edit">edit</button>
+              </nav>
+            </div>
+          </div>
+          <header class="cover-title">
+            <span class="script script-line">your</span>
+            <span class="year">2027</span>
+            <span class="script script-line">vision</span>
+          </header>
+          <div class="photo-grid" id="cover-photos"></div>
+          <div class="cover-list" id="cover-goals"></div>
+          <p class="paper-footer quiet">a little, every day, adds up.</p>
+        </section>
+        <div class="spine" aria-hidden="true"><i class="ring"></i><i class="ring"></i><i class="ring"></i><i class="ring"></i></div>
+        <section class="sheet right-sheet" aria-label="binder pages">
+          <div class="page-mark">
+            <span class="label" id="page-caption">today · 2027</span>
+            <div class="menu-wrap">
+              <button class="button menu-button label" id="menu-button-right" aria-expanded="false" aria-label="open page menu">pages</button>
+              <nav class="page-menu" id="page-menu-right" aria-label="binder pages">
+                <button data-page="cover">cover</button>
+                <button data-page="today">today</button>
+                <button data-page="log">log</button>
+                <button data-page="edit">edit</button>
+              </nav>
+            </div>
+          </div>
+          <section class="content-page active" id="page-today">
+            <div class="today-header">
+              <div class="date-nav">
+                <button class="day-step" id="previous-day" aria-label="previous day"></button>
+                <h1 class="big-date" id="big-date"></h1>
+                <button class="day-step" id="next-day" aria-label="next day"></button>
+              </div>
+              <p class="script today-script">today's</p>
+              <p class="quiet three-things">three small things, just for today</p>
+            </div>
+            <div class="day-cards" id="day-cards"></div>
+            <div class="streak-block">
+              <div class="streak-top">
+                <span class="label">your daily streak</span>
+                <span class="streak-count" id="streak-count">0</span>
+              </div>
+              <div class="streak-dots" id="streak-dots" aria-label="last seven days"></div>
+            </div>
+            <p class="sync-status quiet" id="sync-status" aria-live="polite"></p>
+          </section>
+          <section class="content-page" id="page-goal">
+            <p class="label" id="goal-kicker">month 1 of 12</p>
+            <h1 class="script goal-page-title" id="goal-page-title"></h1>
+            <p class="quiet page-subtitle" id="goal-page-subtitle"></p>
+            <div class="ledger" id="goal-ledger"></div>
+          </section>
+          <section class="content-page" id="page-log">
+            <h1 class="page-heading">the log</h1>
+            <p class="quiet page-subtitle">every small shift, kept in ink.</p>
+            <div class="log-list" id="log-list"></div>
+          </section>
+          <section class="content-page" id="page-edit">
+            <h1 class="page-heading">edit goals</h1>
+            <p class="quiet page-subtitle">what you have done stays done.</p>
+            <div id="edit-goals"></div>
+            <div class="save-row">
+              <span class="quiet" id="edit-note">your photos stay private to your account.</span>
+              <button class="button primary" id="save-goals">save goals</button>
+            </div>
+            <div class="account-row">
+              <span class="account-email quiet" id="account-email"></span>
+              <button class="button" id="account-action">sync account</button>
+            </div>
+          </section>
+        </section>
+      </section>
+      <section class="auth-screen" id="auth-screen" hidden>
+        <div class="auth-paper">
+          <p class="label">a personal binder · 2027</p>
+          <h1 class="auth-title">your vision</h1>
+          <p class="quiet">make an account to keep your binder close, wherever you open it.</p>
+          <form class="auth-form" id="auth-form">
+            <label><span class="field-label">email</span><input id="auth-email" type="email" autocomplete="email" required maxlength="254"></label>
+            <label><span class="field-label">password</span><input id="auth-password" type="password" autocomplete="current-password" required minlength="10" maxlength="256"></label>
+            <button class="button primary" id="auth-submit" type="submit">sign in</button>
+          </form>
+          <p class="auth-error" id="auth-error" role="status"></p>
+          <p class="auth-switch quiet" id="auth-switch-line"><button class="button text-button" id="auth-switch" type="button">create an account</button></p>
+          <p class="offline-option" id="offline-option"><button class="button text-button" id="offline-button" type="button">open saved binder offline</button></p>
+        </div>
+      </section>
+      <section class="photo-modal" id="photo-modal" hidden>
+        <div class="modal-paper">
+          <button class="button text-button modal-close" id="photo-close" aria-label="close photo options">close</button>
+          <p class="label">a picture for this goal</p>
+          <h2 class="modal-title" id="photo-goal-name"></h2>
+          <p class="quiet">upload a picture or add a link. earlier pictures stay here as spares.</p>
+          <div class="photo-modal-actions">
+            <button class="button" id="upload-photo">upload photo</button>
+            <button class="button" id="paste-photo-link">paste a link</button>
+          </div>
+          <input class="photo-link-input" id="photo-link-input" type="url" placeholder="https://…" aria-label="photo link" hidden>
+          <div class="photo-modal-actions" id="photo-link-actions" hidden>
+            <button class="button primary" id="save-photo-link">use this link</button>
+          </div>
+          <input class="hidden-file" id="photo-file" type="file" accept="image/*">
+          <p class="label">earlier photos</p>
+          <div class="spares-list" id="spares-list"></div>
+        </div>
+      </section>
+      <div class="toast" id="toast" role="status"></div>
+    </main>
+    <script>
+      (() => {
+        "use strict";
+        const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+        const GOAL_DEFS = [
+          { id: "coding", name: "practice coding every day", focus: ["make practice a daily ritual","get fluent with core concepts","solve problems with confidence","write cleaner code","strengthen data structures","build one useful project","understand algorithms deeply","practice explaining your code","ship a small feature","review and refine your work","connect ideas across topics","finish the year with steady momentum"] },
+          { id: "arts", name: "learn more arts", focus: ["make room for art","explore colour and form","notice how artists see","try a new medium","learn the language of composition","collect ideas and references","study light and texture","make a small series","follow your curiosity","develop your visual vocabulary","combine techniques you enjoy","keep making art your own"] },
+          { id: "drawing", name: "draw at least three times a week", focus: ["begin a regular sketch habit","draw what is in front of you","practice shapes and proportion","notice light and shadow","draw from memory","fill a few sketchbook pages","study gesture and movement","draw everyday scenes","try a new subject","make a small set of studies","return to your favourite subjects","keep your hand moving"] },
+          { id: "diary", name: "write a diary every day", focus: ["begin with a few honest lines","notice the shape of your days","write without editing yourself","make space for small details","name what you are learning","keep a gentle daily record","write through a busy week","remember moments worth keeping","notice how you are changing","give your thoughts a page","look back with kindness","close the year in your own words"] },
+          { id: "walking", name: "walk a little daily", focus: ["make a little room to walk","find an easy route","notice your neighbourhood","walk at a comfortable pace","step outside between study blocks","try a new stretch of path","make the walk a small ritual","notice the changing season","walk without rushing","find a route you love","keep it gentle and consistent","carry the habit into next year"] }
+        ];
+        const ACTIONS = {
+          coding: [
+            [["solve one small array problem",18,"trace a tiny example"],["review one concept and write notes",15,"read one short concept note"],["add one small feature to your project",25,"write a feature idea"]],
+            [["practice one string problem",18,"trace one string example"],["explain a loop in your own words",12,"write one loop note"],["read a short section of documentation",15,"read one paragraph"]],
+            [["solve one beginner recursion problem",22,"trace one recursive step"],["review a function you wrote",15,"rename one unclear variable"],["write three tests for a small function",20,"write one test case"]],
+            [["practice one sorting problem",20,"compare two sorting ideas"],["refactor one small block of code",18,"rename one confusing function"],["review a data structure example",16,"read one small example"]],
+            [["solve one linked-list exercise",22,"draw one linked-list example"],["write a short algorithm outline",15,"write one algorithm step"],["debug one small issue in your project",25,"reproduce the issue once"]],
+            [["build one useful project screen",28,"sketch one screen idea"],["practice one stack or queue problem",20,"trace one stack operation"],["review your project README",12,"write one README sentence"]],
+            [["solve one tree traversal exercise",22,"draw one tree traversal"],["compare two algorithm approaches",18,"note one approach difference"],["add one test to your project",16,"write one test name"]],
+            [["practice one hash map problem",20,"trace one key and value"],["explain a concept aloud, then note it",15,"write one concept sentence"],["improve one project interaction",25,"sketch one interaction"]],
+            [["solve one graph basics exercise",22,"draw three connected nodes"],["review a recent coding mistake",15,"name one mistake"],["finish one small project detail",25,"write one detail to fix"]],
+            [["practice one binary search problem",20,"trace one search step"],["clean up one function in your project",18,"rename one unclear variable"],["write a short note on what you learned",12,"write one learning sentence"]],
+            [["solve one mixed practice problem",22,"read one practice prompt"],["review a project decision",15,"write one decision note"],["add one finishing touch to your project",25,"choose one finishing touch"]],
+            [["revisit a problem you once found hard",20,"read your old solution"],["organise your coding notes",15,"title one note"],["write a short year-end code reflection",15,"write one reflection sentence"]]
+          ],
+          arts: [
+            [["study one artwork and note its shapes",18,"look closely at one artwork"],["try mixing two colours",15,"choose two colours"],["make a tiny study in a new medium",25,"test one mark"]],
+            [["compare warm and cool colours",15,"pick one warm and cool colour"],["study one artist's use of line",18,"notice one kind of line"],["make a small colour study",20,"place two colours side by side"]],
+            [["look at how a picture is composed",18,"notice the centre of one picture"],["try a simple paper collage",25,"cut two paper shapes"],["write three observations about an artwork",12,"write one observation"]],
+            [["make a study using only three colours",20,"pick three colours"],["notice how an artist uses contrast",18,"find one contrast"],["try one unfamiliar art material",25,"make one test mark"]],
+            [["study a landscape's big shapes",18,"notice one large shape"],["make a small texture sample",20,"test one texture"],["compare two artists' approaches",20,"notice one difference"]],
+            [["make a tiny composition from found shapes",25,"collect three shapes"],["study one artwork's light and dark",18,"find the darkest area"],["save one reference and note why it works",12,"save one reference"]],
+            [["try a simple printmaking or rubbing study",25,"test one texture"],["notice edges in a favourite artwork",18,"find one soft edge"],["make a small art journal page",25,"add one mark"]],
+            [["study a portrait's colour choices",18,"choose one colour to notice"],["combine two materials in a study",25,"place two materials together"],["write one question about an artwork",10,"write one question"]],
+            [["make a small study of reflected light",22,"notice one reflection"],["look at how negative space is used",18,"find one empty shape"],["try a new way to layer colour",25,"layer two marks"]],
+            [["collect three visual references",15,"save one reference"],["make a study from an artwork you admire",25,"notice one shape"],["compare smooth and rough textures",15,"touch one texture"]],
+            [["combine a favourite colour and texture",25,"choose one colour"],["study an artwork from a new period",18,"read one caption"],["make a small abstract study",20,"place three marks"]],
+            [["choose your favourite study and say why",15,"choose one study"],["make a small piece using a learned technique",25,"test one technique"],["write three art ideas for next year",12,"write one art idea"]]
+          ],
+          drawing: [
+            [["draw one everyday object",18,"draw its outline"],["practice straight and curved lines",12,"draw five lines"],["sketch a simple cup from observation",20,"draw the cup shape"]],
+            [["draw a shoe using basic shapes",18,"draw two basic shapes"],["practice circles and ellipses",12,"draw three ellipses"],["sketch a plant near you",20,"draw one leaf"]],
+            [["draw a small object from a new angle",18,"draw its main shape"],["practice light and dark blocks",15,"shade one small block"],["sketch your hand for ten minutes",15,"draw one hand outline"]],
+            [["draw a window or doorway",20,"draw one rectangle"],["practice three pencil values",15,"make three value marks"],["sketch a piece of fruit",18,"draw its silhouette"]],
+            [["draw a favourite mug from observation",18,"draw the mug outline"],["practice overlapping shapes",12,"overlap two shapes"],["sketch a quick room corner",20,"draw one room edge"]],
+            [["draw a small still life",22,"place two objects"],["practice soft and hard edges",15,"make two edge studies"],["sketch a tree from a window",20,"draw the tree silhouette"]],
+            [["draw a seated pose from reference",22,"draw the gesture line"],["practice simple hands and feet",15,"draw one hand shape"],["sketch a familiar street view",20,"draw its largest shape"]],
+            [["draw a portrait using simple planes",22,"draw an oval and centre line"],["practice quick gesture sketches",15,"make one gesture line"],["sketch a moving object from memory",18,"draw its direction"]],
+            [["draw a household object in shadow",20,"mark its shadow shape"],["practice reflected and cast shadows",15,"shade one cast shadow"],["sketch clouds for a few minutes",18,"draw one cloud outline"]],
+            [["draw a small set of leaves",20,"draw one leaf"],["practice foreshortened simple forms",18,"draw one box in perspective"],["sketch a place you visit often",22,"draw its main outline"]],
+            [["draw an object with a limited palette",22,"choose one pencil"],["practice a loose portrait study",20,"draw one face oval"],["sketch a memory from this week",18,"draw one remembered shape"]],
+            [["draw a favourite subject again",22,"draw its first outline"],["choose three sketches to revisit",15,"choose one sketch"],["make a small year-end sketch",25,"make one opening mark"]]
+          ],
+          diary: [
+            [["write three lines about this morning",10,"write one sentence"],["note one thing you are looking forward to",8,"write one word"],["describe one small detail from today",10,"name one detail"]],
+            [["write about a moment that felt calm",10,"name one calm moment"],["list three things on your mind",8,"write one thought"],["describe something you noticed outdoors",10,"name one thing you saw"]],
+            [["write one honest sentence about today",8,"write five words"],["note what helped you focus",10,"name one helpful thing"],["describe a conversation you remember",12,"write one remembered phrase"]],
+            [["write about something you are learning",10,"name one thing you learned"],["list three small wins from this week",10,"write one small win"],["describe a place that feels familiar",12,"name one detail"]],
+            [["write a note to tomorrow's you",10,"write one reminder"],["name one thing you want to understand",8,"write one question"],["capture a funny or surprising moment",10,"write one detail"]],
+            [["write about a challenge you handled",12,"name one hard thing"],["note what gave you energy today",10,"write one energising thing"],["describe a sound you remember",8,"name one sound"]],
+            [["write one thing you are proud of",8,"write one proud moment"],["describe a small change you have noticed",10,"name one change"],["write a few lines about your week",12,"write one sentence"]],
+            [["note what you would like more of",8,"write one thing"],["describe a moment you want to keep",10,"name one moment"],["write about something you are curious about",10,"write one question"]],
+            [["write what felt easy and what felt hard",12,"name one easy thing"],["note a kind thing someone did",8,"write one kind detail"],["describe your favourite part of today",10,"name one favourite part"]],
+            [["write about a small thing you finished",10,"name one thing finished"],["note something you want to remember",8,"write one detail"],["describe how your day began",10,"write one opening detail"]],
+            [["write one hope for the next month",10,"write one hope"],["list three things you learned recently",10,"write one thing learned"],["note a moment that made you smile",8,"name one smile"]],
+            [["write a kind note to yourself",10,"write one kind sentence"],["look back on a page you liked",10,"read one diary sentence"],["write a few lines about this year",15,"write one year-end word"]]
+          ],
+          walking: [
+            [["walk outside for a few easy minutes",15,"step outside for five minutes"],["notice three things on your route",12,"notice one thing"],["take a gentle loop near home",20,"walk to the nearest corner"]],
+            [["walk at a pace that feels easy",15,"walk slowly for five minutes"],["try a different short route",18,"turn down one new street"],["notice the morning light on your walk",12,"look for one patch of light"]],
+            [["walk between two familiar landmarks",18,"walk to one nearby landmark"],["leave your phone in your pocket",15,"keep your phone in your pocket"],["notice one new detail outside",12,"notice one colour"]],
+            [["take a short walk after a study block",15,"walk to the doorway and back"],["walk one quiet street nearby",18,"walk to one nearby corner"],["notice the sounds along your route",12,"notice one sound"]],
+            [["walk a little before sitting to study",15,"stand and walk for five minutes"],["choose a shady route today",18,"find a shady spot"],["take one comfortable loop outdoors",20,"walk to one nearby landmark"]],
+            [["walk with relaxed shoulders and easy steps",15,"take five relaxed steps"],["explore one path you have not tried",20,"walk one new block"],["pause once to notice your surroundings",12,"pause and notice one thing"]],
+            [["walk outside during a short break",15,"step outside for five minutes"],["notice a tree along your route",12,"notice one leaf"],["take a gentle evening stroll",20,"walk slowly for five minutes"]],
+            [["walk somewhere with a little green",18,"find one green thing"],["choose a route with fewer distractions",15,"walk one quiet block"],["notice how the air feels today",10,"take one slow breath outdoors"]],
+            [["take a relaxed walk before dinner",18,"walk to the end of the street"],["walk without checking the time",15,"leave your phone in your pocket"],["look for one seasonal change",12,"notice one seasonal detail"]],
+            [["walk a familiar route with fresh eyes",18,"notice one new detail"],["stretch your legs between classes",12,"walk to a nearby window"],["take a little loop after lunch",15,"walk for five easy minutes"]],
+            [["walk at a pace you can sustain",18,"walk comfortably for five minutes"],["notice one place you like passing",12,"look at one favourite place"],["step outside even on a busy day",15,"stand outside for five minutes"]],
+            [["take a walk and let your mind wander",20,"walk to one nearby landmark"],["choose a favourite route from this year",18,"walk five minutes on that route"],["write down one walk you want to repeat",8,"name one route"]]
+          ]
+        };
+        const MONTH_NAMES = MONTHS;
+        const $ = (selector, root = document) => root.querySelector(selector);
+        const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+        const idb = {
+          database: null,
+          async open() {
+            return new Promise((resolve, reject) => {
+              const request = indexedDB.open("vision-binder-2027", 1);
+              request.onupgradeneeded = () => request.result.createObjectStore("accounts", { keyPath: "email" });
+              request.onsuccess = () => { this.database = request.result; resolve(); };
+              request.onerror = () => reject(request.error);
+            });
+          },
+          async get(email) {
+            return new Promise((resolve, reject) => {
+              const request = this.database.transaction("accounts").objectStore("accounts").get(email);
+              request.onsuccess = () => resolve(request.result || null);
+              request.onerror = () => reject(request.error);
+            });
+          },
+          async put(value) {
+            return new Promise((resolve, reject) => {
+              const transaction = this.database.transaction("accounts", "readwrite");
+              transaction.objectStore("accounts").put(value);
+              transaction.oncomplete = resolve;
+              transaction.onerror = () => reject(transaction.error);
+            });
+          }
+        };
+        let state = null;
+        let signedIn = false;
+        let sessionNeedsReconnect = false;
+        let accountEmail = "";
+        let isSignup = false;
+        let currentPage = "today";
+        let selectedDate = "";
+        let activeGoalId = "";
+        let photoGoalId = "";
+        let toastTimer = 0;
+        let syncTimer = 0;
+        let syncRunning = false;
+        let syncAgain = false;
+
+        function localDate(date = new Date()) {
+          return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+        }
+        function dateFromKey(key) {
+          const [year, month, day] = key.split("-").map(Number);
+          return new Date(year, month - 1, day, 12, 0, 0, 0);
+        }
+        function shiftDate(key, amount) {
+          const date = dateFromKey(key);
+          date.setDate(date.getDate() + amount);
+          return localDate(date);
+        }
+        function humanDate(key, withDay = true) {
+          const date = dateFromKey(key);
+          const options = withDay ? { weekday: "long", month: "long", day: "numeric" } : { month: "short", day: "numeric" };
+          return new Intl.DateTimeFormat(undefined, options).format(date).toLowerCase();
+        }
+        function monthIndexForDate(key) {
+          const date = dateFromKey(key);
+          if (date.getFullYear() < 2027) return 0;
+          if (date.getFullYear() > 2027) return 11;
+          return date.getMonth();
+        }
+        function newId(prefix = "entry") {
+          return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+        }
+        function makePlan(goalId, name, deadline = "december") {
+          const definition = GOAL_DEFS.find((item) => item.id === goalId);
+          const actionMonths = ACTIONS[goalId] || ACTIONS.arts;
+          return MONTHS.map((month, index) => ({
+            month,
+            focus: definition ? definition.focus[index] : `make steady progress with ${name}`,
+            actions: actionMonths[index].map(([text, minutes, shortText], actionIndex) => ({
+              index: actionIndex,
+              text,
+              minutes,
+              shortText,
+              shortMinutes: 5
+            }))
+          })).slice(0, Math.max(1, MONTHS.indexOf(deadline) + 1));
+        }
+        function makeDefaultState() {
+          const goals = GOAL_DEFS.map((definition) => ({
+            id: definition.id,
+            name: definition.name,
+            deadline: "december",
+            photo: "",
+            spares: [],
+            cursor: 0,
+            plan: makePlan(definition.id, definition.name),
+            updatedAt: new Date().toISOString(),
+            retry: { active: false, consecutive: 0 }
+          }));
+          return {
+            version: 1,
+            goals,
+            days: {},
+            logs: [],
+            progress: {},
+            lastSeenLocalDate: localDate(),
+            updatedAt: new Date().toISOString()
+          };
+        }
+        function mergeState(local, remote) {
+          if (!local) return remote || makeDefaultState();
+          if (!remote) return local;
+          const merged = { ...local, ...remote };
+          const goals = new Map();
+          for (const goal of [...(local.goals || []), ...(remote.goals || [])]) {
+            const previous = goals.get(goal.id);
+            if (!previous || String(goal.updatedAt || "") >= String(previous.updatedAt || "")) goals.set(goal.id, goal);
+          }
+          merged.goals = GOAL_DEFS.map((definition) => goals.get(definition.id)).filter(Boolean);
+          merged.logs = Array.from(new Map([...(local.logs || []), ...(remote.logs || [])].map((item) => [item.id, item])).values())
+            .sort((a, b) => String(b.at).localeCompare(String(a.at)));
+          merged.days = { ...(local.days || {}) };
+          for (const [date, remoteDay] of Object.entries(remote.days || {})) {
+            const localDay = merged.days[date];
+            if (!localDay) { merged.days[date] = remoteDay; continue; }
+            const primary = String(localDay.createdAt || "") <= String(remoteDay.createdAt || "") ? localDay : remoteDay;
+            const secondary = primary === localDay ? remoteDay : localDay;
+            const actions = new Map();
+            for (const action of [...(primary.actions || []), ...(secondary.actions || [])]) {
+              const prior = actions.get(action.id);
+              if (!prior) actions.set(action.id, action);
+              else {
+                const latest = String(action.updatedAt || "") >= String(prior.updatedAt || "") ? action : prior;
+                actions.set(action.id, { ...prior, ...action, ...latest, done: Boolean(latest.done) });
+              }
+            }
+            merged.days[date] = { ...primary, actions: [...actions.values()].slice(0, 3), closed: !!(localDay.closed || remoteDay.closed) };
+          }
+          merged.progress = {};
+          for (const day of Object.values(merged.days)) {
+            for (const action of day.actions || []) {
+              if (!action.done) continue;
+              const month = String(action.monthIndex);
+              if (!merged.progress[action.goalId]) merged.progress[action.goalId] = {};
+              if (!merged.progress[action.goalId][month]) merged.progress[action.goalId][month] = [];
+              if (!merged.progress[action.goalId][month].includes(action.actionIndex)) {
+                merged.progress[action.goalId][month].push(action.actionIndex);
+              }
+            }
+          }
+          merged.lastSeenLocalDate = [local.lastSeenLocalDate, remote.lastSeenLocalDate].filter(Boolean).sort().pop() || localDate();
+          merged.updatedAt = [local.updatedAt, remote.updatedAt].filter(Boolean).sort().pop() || new Date().toISOString();
+          return merged;
+        }
+        function addLog(text, type = "change", date = localDate()) {
+          state.logs.unshift({ id: newId("log"), at: new Date().toISOString(), date, type, text });
+          if (state.logs.length > 2000) state.logs.length = 2000;
+        }
+        function saveLocal() {
+          state.updatedAt = new Date().toISOString();
+          idb.put({ email: accountEmail.toLowerCase(), state }).catch((error) => {
+            console.error("Could not save your local binder:", error);
+            setSyncStatus("local save failed — free up browser storage");
+          });
+          scheduleSync();
+        }
+        function scheduleSync() {
+          clearTimeout(syncTimer);
+          if (!signedIn) return;
+          syncTimer = setTimeout(syncState, 450);
+        }
+        async function api(path, options = {}) {
+          const response = await fetch(path, {
+            ...options,
+            credentials: "same-origin",
+            headers: { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) }
+          });
+          let data = null;
+          if (response.status !== 204) {
+            try { data = await response.json(); } catch { data = {}; }
+          }
+          if (!response.ok) {
+            const error = new Error(data && data.error ? data.error : `request failed (${response.status})`);
+            error.status = response.status;
+            throw error;
+          }
+          return data;
+        }
+        async function syncState() {
+          if (!signedIn || !accountEmail || syncRunning) { if (syncRunning) syncAgain = true; return; }
+          syncRunning = true;
+          syncAgain = false;
+          setSyncStatus("syncing your pages…");
+          try {
+            const response = await api("/api/state", { method: "PUT", body: JSON.stringify({ state }) });
+            state = mergeState(state, response.state);
+            await idb.put({ email: accountEmail.toLowerCase(), state });
+            setSyncStatus("saved and in sync");
+            render();
+          } catch (error) {
+            console.warn("Binder sync is unavailable:", error.message);
+            if (error.status === 401) {
+              signedIn = false;
+              sessionNeedsReconnect = false;
+              showAuth("your session expired; sign in again to sync.");
+            }
+            setSyncStatus("saved on this device · sync will retry");
+          } finally {
+            syncRunning = false;
+            if (syncAgain) scheduleSync();
+          }
+        }
+        function setSyncStatus(message) {
+          const status = $("#sync-status");
+          if (status) status.textContent = message;
+        }
+        function toast(message) {
+          const node = $("#toast");
+          node.textContent = message;
+          node.classList.add("visible");
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => node.classList.remove("visible"), 2600);
+        }
+        function goalById(id) { return state.goals.find((goal) => goal.id === id); }
+        function goalName(id) {
+          const goal = goalById(id);
+          return goal ? goal.name : id;
+        }
+        function progressFor(goalId, monthIndex) {
+          return new Set((((state.progress || {})[goalId] || {})[String(monthIndex)]) || []);
+        }
+        function ensureCursor(goal, date) {
+          const lastMonth = Math.max(0, goal.plan.length - 1);
+          const calendarMonth = Math.min(monthIndexForDate(date), lastMonth);
+          if (goal.cursor < calendarMonth) {
+            goal.cursor = calendarMonth;
+            goal.updatedAt = new Date().toISOString();
+          }
+          goal.cursor = Math.min(lastMonth, Math.max(0, goal.cursor || 0));
+        }
+        function lastTouchedDate(goalId, date) {
+          const dates = Object.keys(state.days).filter((key) => key <= date).sort().reverse();
+          for (const key of dates) {
+            const day = state.days[key];
+            if ((day.actions || []).some((action) => action.goalId === goalId && action.done)) return key;
+          }
+          return "0000-00-00";
+        }
+        function recoveryGoals(date) {
+          return state.goals.filter((goal) => goal.retry && goal.retry.active)
+            .sort((a, b) => lastTouchedDate(a.id, date).localeCompare(lastTouchedDate(b.id, date)));
+        }
+        function chooseAction(goal, date) {
+          ensureCursor(goal, date);
+          const plan = goal.plan[goal.cursor];
+          const completed = progressFor(goal.id, goal.cursor);
+          const options = plan.actions;
+          const action = options.find((item) => !completed.has(item.index)) || options[0];
+          const recovery = Boolean(goal.retry && goal.retry.active);
+          return {
+            id: `${goal.id}-${goal.cursor}-${action.index}`,
+            goalId: goal.id,
+            monthIndex: goal.cursor,
+            actionIndex: action.index,
+            text: action.text,
+            minutes: recovery ? action.shortMinutes : action.minutes,
+            shortText: action.shortText,
+            shortMinutes: action.shortMinutes,
+            recovery,
+            done: false
+          };
+        }
+        function createDay(date) {
+          const recovery = recoveryGoals(date);
+          const selected = [];
+          for (const goal of recovery) {
+            if (selected.length >= 3) break;
+            selected.push(goal);
+          }
+          const untouched = state.goals.filter((goal) => !selected.some((item) => item.id === goal.id));
+          untouched.sort((a, b) => lastTouchedDate(a.id, date).localeCompare(lastTouchedDate(b.id, date)));
+          for (const goal of untouched) {
+            if (selected.length >= 3) break;
+            selected.push(goal);
+          }
+          return {
+            createdAt: new Date().toISOString(),
+            actions: selected.slice(0, 3).map((goal) => chooseAction(goal, date)),
+            closed: false
+          };
+        }
+        function getDay(date) {
+          if (!state.days[date]) {
+            state.days[date] = createDay(date);
+            state.days = { ...state.days };
+            saveLocal();
+          }
+          return state.days[date];
+        }
+        function countDone(day) { return (day.actions || []).filter((action) => action.done).length; }
+        function localDateDiff(a, b) {
+          return Math.round((dateFromKey(b).getTime() - dateFromKey(a).getTime()) / 86400000);
+        }
+        function logAt(text, date, type = "change", goalId) {
+          const entry = { id: newId("log"), at: new Date().toISOString(), date, type, text };
+          if (goalId) entry.goalId = goalId;
+          state.logs.unshift(entry);
+          if (state.logs.length > 2000) state.logs.length = 2000;
+        }
+        function closeDay(date) {
+          const day = state.days[date];
+          if (day && day.closed) return;
+          const previousDate = shiftDate(date, -1);
+          if (!day || countDone(day) < 3) {
+            let previousStreak = 0;
+            let streakDate = previousDate;
+            while (state.days[streakDate] && countDone(state.days[streakDate]) === 3) {
+              previousStreak++;
+              streakDate = shiftDate(streakDate, -1);
+            }
+            if (previousStreak) {
+              logAt(`your daily streak reset after ${previousStreak} ${previousStreak === 1 ? "day" : "days"}.`, date);
+            }
+          }
+          if (!day) return;
+          day.closed = true;
+          const done = countDone(day);
+          if (done === 2) logAt("the day ended at 2 of 3 things.", date);
+          const selectedGoalIds = new Set((day.actions || []).map((action) => action.goalId));
+          for (const goal of state.goals) {
+            const didGoal = (day.actions || []).some((action) => action.goalId === goal.id && action.done);
+            if (selectedGoalIds.has(goal.id) && !didGoal) {
+              logAt(`${goal.name} was skipped.`, date, "skip", goal.id);
+              const skips = state.logs.filter((item) => item.type === "skip" && item.goalId === goal.id && localDateDiff(item.date, date) >= 0 && localDateDiff(item.date, date) <= 6).length;
+              if (!goal.retry) goal.retry = { active: false, consecutive: 0 };
+              if (goal.retry.active) {
+                if (goal.retry.consecutive > 0) logAt(`${goal.name}'s five-minute streak reset after a missed action.`, date);
+                goal.retry.consecutive = 0;
+                goal.updatedAt = new Date().toISOString();
+              }
+              if (skips >= 2 && !goal.retry.active) {
+                goal.retry = { active: true, consecutive: 0 };
+                goal.updatedAt = new Date().toISOString();
+                logAt(`${goal.name} was skipped three times this week; five-minute versions are on.`, date);
+              }
+            } else if (goal.retry && goal.retry.active && selectedGoalIds.has(goal.id)) {
+              if (didGoal) goal.retry.consecutive = (goal.retry.consecutive || 0) + 1;
+              else {
+                if (goal.retry.consecutive > 0) logAt(`${goal.name}'s five-minute streak reset after a missed action.`, date);
+                goal.retry.consecutive = 0;
+              }
+              goal.updatedAt = new Date().toISOString();
+              if (goal.retry.consecutive >= 3) {
+                goal.retry = { active: false, consecutive: 0 };
+                logAt(`${goal.name} had three short actions in a row; five-minute versions are off.`, date);
+              }
+            }
+          }
+        }
+        function rollLocalDays() {
+          const today = localDate();
+          const lastSeen = state.lastSeenLocalDate || today;
+          if (lastSeen < today) {
+            const gap = Math.min(370, Math.max(0, localDateDiff(lastSeen, today)));
+            for (let offset = 0; offset < gap; offset++) closeDay(shiftDate(lastSeen, offset));
+            state.lastSeenLocalDate = today;
+            saveLocal();
+          }
+        }
+        function markAction(date, actionId) {
+          const day = getDay(date);
+          const action = day.actions.find((item) => item.id === actionId);
+          if (!action) return;
+          action.done = !action.done;
+          action.updatedAt = new Date().toISOString();
+          const goal = goalById(action.goalId);
+          state.progress = {};
+          for (const entry of Object.values(state.days)) {
+            for (const item of entry.actions || []) {
+              if (!item.done) continue;
+              const month = String(item.monthIndex);
+              if (!state.progress[item.goalId]) state.progress[item.goalId] = {};
+              if (!state.progress[item.goalId][month]) state.progress[item.goalId][month] = [];
+              if (!state.progress[item.goalId][month].includes(item.actionIndex)) {
+                state.progress[item.goalId][month].push(item.actionIndex);
+              }
+            }
+          }
+          const completed = new Set(state.progress[action.goalId]?.[String(action.monthIndex)] || []);
+          const verb = action.done ? "ticked" : "unticked";
+          const actionLabel = action.recovery ? action.shortText : action.text;
+          logAt(`${verb}: ${actionLabel} · ${goal.name}.`, date);
+          if (action.done && completed.size === 3 && goal.cursor === action.monthIndex) {
+            const monthDone = goal.plan[action.monthIndex].month;
+            goal.cursor = Math.min(11, action.monthIndex + 1);
+            goal.updatedAt = new Date().toISOString();
+            logAt(`${goal.name} finished ${monthDone} early; the next milestone is ready.`, date);
+          } else if (!action.done && goal.cursor === action.monthIndex + 1 && completed.size < 3) {
+            goal.cursor = action.monthIndex;
+            goal.updatedAt = new Date().toISOString();
+            logAt(`${goal.name}'s ${goal.plan[action.monthIndex].month} milestone reopened after an untick.`, date);
+          }
+          saveLocal();
+          render();
+        }
+        function currentStreak(endDate) {
+          let streak = 0;
+          let date = endDate;
+          while (state.days[date] && countDone(state.days[date]) === 3) {
+            streak++;
+            date = shiftDate(date, -1);
+          }
+          return streak;
+        }
+        function renderCover() {
+          $("#cover-photos").innerHTML = state.goals.map((goal, index) => `
+            <div class="photo-tile">
+              ${goal.photo ? `<img src="${escapeAttr(goal.photo)}" alt="${escapeAttr(goal.name)}">` : `<button class="photo-empty" data-photo="${goal.id}">+ add photo</button>`}
+              ${goal.photo ? `<button class="photo-swap" data-photo="${goal.id}" aria-label="change ${escapeAttr(goal.name)} photo">swap</button>` : ""}
+            </div>`).join("");
+          $("#cover-goals").innerHTML = state.goals.map((goal, index) => `
+            <div class="cover-goal">
+              <span class="cover-number">${String(index + 1).padStart(2, "0")}</span>
+              <span class="script cover-goal-name">${escapeHtml(goal.name)}</span>
+              <span class="deadline">by ${escapeHtml(goal.deadline)}</span>
+              <button class="pill" data-goal="${goal.id}">view plan</button>
+            </div>`).join("");
+        }
+        function renderToday() {
+          const day = getDay(selectedDate);
+          $("#big-date").textContent = humanDate(selectedDate);
+          $("#previous-day").textContent = "yesterday";
+          $("#next-day").textContent = "tomorrow";
+          $("#next-day").disabled = selectedDate >= shiftDate(localDate(), 1);
+          $("#next-day").style.opacity = $("#next-day").disabled ? ".4" : "1";
+          $("#next-day").setAttribute("aria-label", `next day, ${humanDate(shiftDate(selectedDate, 1))}`);
+          $("#previous-day").setAttribute("aria-label", `previous day, ${humanDate(shiftDate(selectedDate, -1))}`);
+          $("#day-cards").innerHTML = day.actions.map((action, index) => `
+            <button class="action-card ${action.done ? "is-done" : ""}" data-action="${escapeAttr(action.id)}" aria-pressed="${action.done}">
+              <span class="action-index">${String(index + 1).padStart(2, "0")}</span>
+              <span class="action-copy">
+                <span class="action-title">${escapeHtml(action.recovery ? action.shortText : action.text)}</span>
+                <span class="action-goal">${escapeHtml(goalName(action.goalId))}</span>
+              </span>
+              <span class="action-time">${action.recovery ? action.shortMinutes : action.minutes} min</span>
+              ${action.done ? '<span class="done-stamp">done</span>' : ""}
+            </button>`).join("");
+          $("#streak-count").textContent = String(currentStreak(selectedDate));
+          const days = Array.from({ length: 7 }, (_, index) => shiftDate(selectedDate, index - 6));
+          $("#streak-dots").innerHTML = days.map((key) => {
+            const full = state.days[key] && countDone(state.days[key]) === 3;
+            return `<i class="streak-dot ${full ? "complete" : ""} ${key === selectedDate ? "today" : ""}" title="${escapeAttr(humanDate(key))}"></i>`;
+          }).join("");
+        }
+        function renderGoal(goalId) {
+          const goal = goalById(goalId);
+          if (!goal) return;
+          ensureCursor(goal, selectedDate);
+          activeGoalId = goalId;
+          $("#goal-page-title").textContent = goal.name;
+          $("#goal-kicker").textContent = `month ${goal.cursor + 1} of ${goal.plan.length}`;
+          $("#goal-page-subtitle").textContent = `deadline · ${goal.deadline}`;
+          $("#goal-ledger").innerHTML = goal.plan.map((month, index) => `
+            <article class="ledger-row ${index === goal.cursor ? "current" : ""}">
+              <div class="ledger-month">
+                <span class="ledger-month-name">${escapeHtml(month.month)}</span>
+                ${index === goal.cursor ? '<span class="label">current</span>' : ""}
+              </div>
+              <div class="ledger-focus">${escapeHtml(month.focus)}</div>
+              <ul class="ledger-actions">${month.actions.map((action) => `<li>${escapeHtml(action.text)} <span class="quiet">· ${action.minutes} min · wrecked: ${escapeHtml(action.shortText)}</span></li>`).join("")}</ul>
+            </article>`).join("");
+        }
+        function renderLog() {
+          const entries = state.logs.slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
+          $("#log-list").innerHTML = entries.length ? entries.map((item) => `
+            <article class="log-entry">
+              <time class="log-time" datetime="${escapeAttr(item.at)}">${escapeHtml(humanDate(item.date, false))}<br>${escapeHtml(new Date(item.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).toLowerCase())}</time>
+              <span class="log-copy">${escapeHtml(item.text)}</span>
+            </article>`).join("") : '<p class="empty-log quiet">your first small change will find its way here.</p>';
+        }
+        function renderEdit() {
+          $("#account-email").textContent = accountEmail ? `${accountEmail} · ${signedIn ? "in sync" : "offline copy"}` : "not signed in";
+          $("#account-action").textContent = signedIn ? "sign out" : "sign in / sync";
+          $("#edit-goals").innerHTML = state.goals.map((goal) => `
+            <article class="edit-goal" data-edit-goal="${goal.id}">
+              <div class="edit-photo">
+                ${goal.photo ? `<img src="${escapeAttr(goal.photo)}" alt="${escapeAttr(goal.name)}">` : `<button type="button" data-photo="${goal.id}">+ add photo</button>`}
+              </div>
+              <div class="edit-fields">
+                <label><span class="field-label">goal</span><input data-name="${goal.id}" maxlength="80" value="${escapeAttr(goal.name)}"></label>
+                <label><span class="field-label">deadline</span><select data-deadline="${goal.id}">${MONTHS.map((month) => `<option value="${month}" ${goal.deadline === month ? "selected" : ""}>${month}</option>`).join("")}</select></label>
+                <div class="edit-photo-controls">
+                  <button type="button" class="button" data-photo="${goal.id}">${goal.photo ? "swap photo" : "add photo"}</button>
+                </div>
+              </div>
+            </article>`).join("");
+        }
+        function escapeHtml(value) {
+          return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+        }
+        function escapeAttr(value) { return escapeHtml(value); }
+        function setPage(page, goalId) {
+          currentPage = page;
+          document.body.classList.toggle("mobile-cover", page === "cover");
+          $$(".content-page").forEach((section) => section.classList.remove("active"));
+          const targetPage = page === "cover" ? "today" : page;
+          const target = targetPage === "goal" ? $("#page-goal") : $(`#page-${targetPage}`);
+          if (target) target.classList.add("active");
+          $$("#page-menu-right [data-page]").forEach((button) => {
+            if (button.dataset.page === targetPage) button.setAttribute("aria-current", "page");
+            else button.removeAttribute("aria-current");
+          });
+          if (page === "goal" && goalId) renderGoal(goalId);
+          $("#page-caption").textContent = page === "goal" ? "goal plan · 2027" : `${targetPage} · 2027`;
+          closeMenus();
+          render();
+        }
+        function render() {
+          if (!state) return;
+          renderCover();
+          if (currentPage === "today" || currentPage === "cover") renderToday();
+          if (currentPage === "goal") renderGoal(activeGoalId);
+          if (currentPage === "log") renderLog();
+          if (currentPage === "edit") renderEdit();
+        }
+        function closeMenus() {
+          $$(".page-menu").forEach((menu) => menu.classList.remove("open"));
+          $$(".menu-button").forEach((button) => button.setAttribute("aria-expanded", "false"));
+        }
+        function openPhotoModal(goalId) {
+          photoGoalId = goalId;
+          const goal = goalById(goalId);
+          $("#photo-goal-name").textContent = goal.name;
+          $("#photo-link-input").hidden = true;
+          $("#photo-link-actions").hidden = true;
+          $("#photo-link-input").value = "";
+          $("#spares-list").innerHTML = (goal.spares || []).map((photo, index) => `
+            <button class="spare-thumb" data-spare="${index}" aria-label="use earlier photo ${index + 1}"><img src="${escapeAttr(photo)}" alt=""></button>`).join("") || '<span class="quiet">no earlier photos yet.</span>';
+          $("#photo-modal").hidden = false;
+        }
+        function savePhoto(goalId, photo) {
+          const goal = goalById(goalId);
+          if (goal.photo && goal.photo !== photo) goal.spares = [goal.photo, ...(goal.spares || []).filter((item) => item !== goal.photo)].slice(0, 8);
+          goal.photo = photo;
+          goal.updatedAt = new Date().toISOString();
+          saveLocal();
+          render();
+          $("#photo-modal").hidden = true;
+          toast("photo saved to your binder");
+        }
+        async function shrinkImage(file) {
+          if (!file.type.startsWith("image/")) throw new Error("choose an image file");
+          if (file.size > 15 * 1024 * 1024) throw new Error("choose an image smaller than 15 mb");
+          const source = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(new Error("that image could not be opened"));
+            reader.readAsDataURL(file);
+          });
+          const image = await new Promise((resolve, reject) => {
+            const element = new Image();
+            element.onload = () => resolve(element);
+            element.onerror = () => reject(new Error("that image could not be opened"));
+            element.src = source;
+          });
+          const scale = Math.min(1, 800 / Math.max(image.naturalWidth, image.naturalHeight));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          const context = canvas.getContext("2d");
+          context.fillStyle = "#F4F3EF";
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          return canvas.toDataURL("image/jpeg", .82);
+        }
+        function navigateDate(amount) {
+          const next = shiftDate(selectedDate, amount);
+          if (next > shiftDate(localDate(), 1)) return;
+          selectedDate = next;
+          getDay(selectedDate);
+          render();
+        }
+        function startMidnightCheck() {
+          const schedule = () => {
+            const now = new Date();
+            const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+            setTimeout(() => {
+              const today = localDate();
+              if (state && today !== state.lastSeenLocalDate) {
+                rollLocalDays();
+                selectedDate = today;
+                getDay(today);
+                render();
+                saveLocal();
+              }
+              schedule();
+            }, Math.max(1000, next.getTime() - now.getTime()));
+          };
+          schedule();
+          document.addEventListener("visibilitychange", () => {
+            if (!document.hidden && state && localDate() !== state.lastSeenLocalDate) {
+              rollLocalDays();
+              selectedDate = localDate();
+              getDay(selectedDate);
+              render();
+            }
+          });
+        }
+        function switchAuthMode(signup) {
+          isSignup = signup;
+          $("#auth-submit").textContent = signup ? "create account" : "sign in";
+          $("#auth-password").autocomplete = signup ? "new-password" : "current-password";
+          $("#auth-switch").textContent = signup ? "already have an account? sign in" : "create an account";
+          $("#auth-error").textContent = "";
+        }
+        function showAuth(message = "") {
+          $("#auth-screen").hidden = false;
+          $("#auth-error").textContent = message;
+          $("#offline-option").classList.toggle("visible", !!state);
+          $("#auth-email").value = accountEmail || localStorage.getItem("vision-binder-email") || "";
+        }
+        function hideAuth() { $("#auth-screen").hidden = true; }
+        async function loadAccount(email, responseState) {
+          accountEmail = email.toLowerCase();
+          localStorage.setItem("vision-binder-email", accountEmail);
+          const localRecord = await idb.get(accountEmail);
+          state = mergeState(localRecord && localRecord.state, responseState);
+          state = state || makeDefaultState();
+          rollLocalDays();
+          selectedDate = localDate();
+          getDay(selectedDate);
+          await idb.put({ email: accountEmail, state });
+          signedIn = true;
+          sessionNeedsReconnect = false;
+          hideAuth();
+          $("#binder").hidden = false;
+          setPage("today");
+          await syncState();
+        }
+        async function signIn(email, password, signup) {
+          const response = await api(signup ? "/api/signup" : "/api/login", {
+            method: "POST",
+            body: JSON.stringify({ email, password })
+          });
+          const remote = await api("/api/state");
+          await loadAccount(response.email || email, remote.state);
+        }
+        async function reconnectAccount() {
+          if (signedIn || !sessionNeedsReconnect || !accountEmail || !navigator.onLine) return;
+          try {
+            const session = await api("/api/session");
+            if (!session.authenticated) {
+              sessionNeedsReconnect = false;
+              return;
+            }
+            if (session.email.toLowerCase() !== accountEmail) {
+              sessionNeedsReconnect = false;
+              return;
+            }
+            const remote = await api("/api/state");
+            state = mergeState(state, remote.state);
+            signedIn = true;
+            sessionNeedsReconnect = false;
+            await idb.put({ email: accountEmail, state });
+            render();
+            await syncState();
+          } catch (error) {
+            if (error.status === 401) sessionNeedsReconnect = false;
+          }
+        }
+        async function initialize() {
+          try {
+            await idb.open();
+          } catch (error) {
+            console.error("Local binder storage could not open:", error);
+            showAuth("your browser could not open local storage; check browser settings.");
+            return;
+          }
+          accountEmail = (localStorage.getItem("vision-binder-email") || "").toLowerCase();
+          if (accountEmail) {
+            try {
+              const record = await idb.get(accountEmail);
+              if (record && record.state) {
+                state = record.state;
+                selectedDate = localDate();
+                rollLocalDays();
+                getDay(selectedDate);
+                $("#binder").hidden = false;
+                setPage("today");
+                setSyncStatus("checking your account…");
+              }
+            } catch (error) {
+              console.error("Could not read the local binder:", error);
+            }
+          }
+          try {
+            const session = await api("/api/session");
+            if (!session.authenticated) {
+              if (state) {
+                signedIn = false;
+                sessionNeedsReconnect = false;
+                $("#binder").hidden = false;
+                setSyncStatus("local copy · sign in to sync");
+                render();
+              } else {
+                showAuth("");
+              }
+              startMidnightCheck();
+              return;
+            }
+            accountEmail = session.email.toLowerCase();
+            const localRecord = await idb.get(accountEmail);
+            const remote = await api("/api/state");
+            state = mergeState(localRecord && localRecord.state, remote.state) || makeDefaultState();
+            rollLocalDays();
+            selectedDate = localDate();
+            getDay(selectedDate);
+            await idb.put({ email: accountEmail, state });
+            signedIn = true;
+            $("#binder").hidden = false;
+            hideAuth();
+            setPage("today");
+            await syncState();
+          } catch (error) {
+            if (state) {
+              signedIn = false;
+              sessionNeedsReconnect = error.status !== 401;
+              $("#binder").hidden = false;
+              setSyncStatus("offline copy · changes stay on this device");
+              render();
+            } else {
+              showAuth("");
+            }
+          }
+          startMidnightCheck();
+        }
+
+        $("#auth-switch").addEventListener("click", () => switchAuthMode(!isSignup));
+        $("#auth-form").addEventListener("submit", async (event) => {
+          event.preventDefault();
+          const email = $("#auth-email").value.trim().toLowerCase();
+          const password = $("#auth-password").value;
+          $("#auth-submit").disabled = true;
+          $("#auth-error").textContent = isSignup ? "creating your account…" : "signing in…";
+          try {
+            await signIn(email, password, isSignup);
+          } catch (error) {
+            $("#auth-error").textContent = error.message;
+          } finally {
+            $("#auth-submit").disabled = false;
+          }
+        });
+        $("#offline-button").addEventListener("click", () => {
+          if (!state) return;
+          signedIn = false;
+          sessionNeedsReconnect = true;
+          selectedDate = localDate();
+          rollLocalDays();
+          $("#binder").hidden = false;
+          hideAuth();
+          setPage("today");
+          setSyncStatus("offline copy · changes stay on this device");
+        });
+        $("#account-action").addEventListener("click", async () => {
+          if (signedIn) {
+            try { await api("/api/logout", { method: "POST" }); }
+            catch (error) { console.warn("Could not sign out on the server:", error.message); }
+            signedIn = false;
+            sessionNeedsReconnect = false;
+            setSyncStatus("signed out · your local copy is safe");
+            renderEdit();
+            toast("signed out; this device still has your binder");
+          } else {
+            showAuth();
+          }
+        });
+        $("#save-goals").addEventListener("click", () => {
+          const today = localDate();
+          for (const goal of state.goals) {
+            const oldName = goal.name;
+            const nameInput = $(`[data-name="${goal.id}"]`);
+            const deadlineInput = $(`[data-deadline="${goal.id}"]`);
+            const nextName = nameInput.value.trim().toLowerCase();
+            if (!nextName) {
+              toast("each goal needs a name");
+              nameInput.focus();
+              return;
+            }
+            const changedName = nextName !== oldName;
+            const previousPlan = goal.plan;
+            goal.name = nextName;
+            goal.deadline = deadlineInput.value;
+            const newPlan = makePlan(goal.id, goal.name, goal.deadline);
+            goal.plan = newPlan;
+            goal.cursor = Math.min(goal.cursor || 0, newPlan.length - 1);
+            ensureCursor(goal, today);
+            goal.plan = newPlan.map((month, index) => index < goal.cursor && previousPlan[index] ? previousPlan[index] : month);
+            goal.updatedAt = new Date().toISOString();
+            logAt(`${goal.name}'s plan was rebuilt from today; completed work stays. ${changedName ? "if this is a different goal, ask in chat for new milestones." : "the goal was reviewed and updated."}`, today);
+          }
+          saveLocal();
+          render();
+          toast("goals saved; your plan starts fresh from today");
+        });
+        $("#previous-day").addEventListener("click", () => navigateDate(-1));
+        $("#next-day").addEventListener("click", () => navigateDate(1));
+        $("#menu-button").addEventListener("click", (event) => {
+          const menu = $("#page-menu");
+          menu.classList.toggle("open");
+          event.currentTarget.setAttribute("aria-expanded", String(menu.classList.contains("open")));
+        });
+        $("#menu-button-right").addEventListener("click", (event) => {
+          const menu = $("#page-menu-right");
+          menu.classList.toggle("open");
+          event.currentTarget.setAttribute("aria-expanded", String(menu.classList.contains("open")));
+        });
+        $$(".page-menu").forEach((menu) => menu.addEventListener("click", (event) => {
+          const button = event.target.closest("[data-page]");
+          if (button) setPage(button.dataset.page);
+        }));
+        $("#cover-goals").addEventListener("click", (event) => {
+          const button = event.target.closest("[data-goal]");
+          if (button) setPage("goal", button.dataset.goal);
+        });
+        $("#cover-photos").addEventListener("click", (event) => {
+          const button = event.target.closest("[data-photo]");
+          if (button) openPhotoModal(button.dataset.photo);
+        });
+        $("#edit-goals").addEventListener("click", (event) => {
+          const button = event.target.closest("[data-photo]");
+          if (button) openPhotoModal(button.dataset.photo);
+        });
+        $("#day-cards").addEventListener("click", (event) => {
+          const card = event.target.closest("[data-action]");
+          if (card) markAction(selectedDate, card.dataset.action);
+        });
+        $("#photo-close").addEventListener("click", () => { $("#photo-modal").hidden = true; });
+        $("#upload-photo").addEventListener("click", () => $("#photo-file").click());
+        $("#photo-file").addEventListener("change", async (event) => {
+          const file = event.target.files && event.target.files[0];
+          if (!file) return;
+          try { savePhoto(photoGoalId, await shrinkImage(file)); }
+          catch (error) { toast(error.message); }
+          finally { event.target.value = ""; }
+        });
+        $("#paste-photo-link").addEventListener("click", () => {
+          $("#photo-link-input").hidden = false;
+          $("#photo-link-actions").hidden = false;
+          $("#photo-link-input").focus();
+        });
+        $("#save-photo-link").addEventListener("click", () => {
+          const value = $("#photo-link-input").value.trim();
+          try {
+            const url = new URL(value);
+            if (!["http:", "https:"].includes(url.protocol)) throw new Error();
+            savePhoto(photoGoalId, url.href);
+          } catch {
+            toast("enter a complete http or https photo link");
+          }
+        });
+        $("#spares-list").addEventListener("click", (event) => {
+          const button = event.target.closest("[data-spare]");
+          if (button) {
+            const goal = goalById(photoGoalId);
+            const photo = goal.spares[Number(button.dataset.spare)];
+            goal.spares = [goal.photo, ...goal.spares.filter((item) => item !== photo)].filter(Boolean).slice(0, 8);
+            goal.photo = photo;
+            goal.updatedAt = new Date().toISOString();
+            saveLocal();
+            render();
+            $("#photo-modal").hidden = true;
+          }
+        });
+        document.addEventListener("click", (event) => {
+          if (!event.target.closest(".menu-wrap")) closeMenus();
+        });
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") {
+            $("#photo-modal").hidden = true;
+            closeMenus();
+          }
+        });
+        window.addEventListener("online", () => { if (signedIn) syncState(); else reconnectAccount(); });
+        setInterval(() => {
+          if (!navigator.onLine) return;
+          if (signedIn) syncState();
+          else reconnectAccount();
+        }, 60000);
+        if ("serviceWorker" in navigator && location.protocol !== "file:") {
+          navigator.serviceWorker.register("/sw.js").catch((error) => console.warn("Offline page caching is unavailable:", error.message));
+        }
+        initialize();
+      })();
+    </script>
+  </body>
+</html>
