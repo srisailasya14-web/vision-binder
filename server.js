@@ -51,6 +51,9 @@ const db = {
 };
 
 async function initializeDatabase() {
+  if (process.env.NODE_ENV === "production" && !TURSO_URL) {
+    throw new Error("Render production requires TURSO_DATABASE_URL and TURSO_AUTH_TOKEN; local SQLite is for development only");
+  }
   if ((TURSO_URL && !TURSO_AUTH_TOKEN && !TURSO_URL.startsWith("file:")) || (!TURSO_URL && TURSO_AUTH_TOKEN)) {
     throw new Error("set both TURSO_DATABASE_URL and TURSO_AUTH_TOKEN, or neither");
   }

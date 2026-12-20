@@ -238,3 +238,29 @@ test("supports the managed SQLite client adapter", async () => {
     }
   }
 });
+
+test("refuses local-disk fallback in production without managed database settings", async () => {
+  const databaseFile = path.join(tempDirectory, "production-fallback.sqlite");
+  const result = await new Promise((resolve, reject) => {
+    const process = spawn(global.process.execPath, [path.join(projectRoot, "server.js")], {
+      cwd: projectRoot,
+      env: {
+        ...global.process.env,
+        NODE_ENV: "production",
+        PORT: String(0),
+        SQLITE_PATH: databaseFile,
+        TURSO_DATABASE_URL: "",
+        TURSO_AUTH_TOKEN: "",
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let output = "";
+    process.stdout.on("data", (chunk) => { output += chunk.toString(); });
+    process.stderr.on("data", (chunk) => { output += chunk.toString(); });
+    process.once("error", reject);
+    process.once("exit", (code) => resolve({ code, output }));
+  });
+  assert.equal(result.code, 1);
+  assert.match(result.output, /Render production requires TURSO_DATABASE_URL and TURSO_AUTH_TOKEN/);
+  assert.equal(fs.existsSync(databaseFile), false);
+});

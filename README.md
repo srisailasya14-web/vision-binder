@@ -39,6 +39,8 @@ The included `render.yaml` configures a free Render web service and asks for the
 
 Do not put the database token in source control or share it publicly. The production session cookie is marked Secure and requires HTTPS.
 
+If Render logs a permission error for `/var/data`, it is likely running an older commit or is missing the Turso environment variables. Push the latest project files, confirm both variables are present on the Render service, and redeploy. Production now fails with a clear missing-database-settings message rather than trying to write SQLite to Render's temporary filesystem.
+
 ## project files
 
 - `server.js` — Express API, authentication, sessions, local SQLite / hosted Turso database, and static hosting.
