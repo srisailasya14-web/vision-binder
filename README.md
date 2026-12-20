@@ -41,6 +41,10 @@ Do not put the database token in source control or share it publicly. The produc
 
 If Render logs a permission error for `/var/data`, it is likely running an older commit or is missing the Turso environment variables. Push the latest project files, confirm both variables are present on the Render service, and redeploy. Production now fails with a clear missing-database-settings message rather than trying to write SQLite to Render's temporary filesystem.
 
+### TiDB schema
+
+`schema.sql` creates the equivalent users, sessions, and binder-state tables in TiDB's MySQL-compatible SQL dialect. Run it in TiDB's SQL editor to create the schema. This file only creates tables; the current server backend connects to Turso or local SQLite and does not connect to TiDB yet.
+
 ## project files
 
 - `server.js` — Express API, authentication, sessions, local SQLite / hosted Turso database, and static hosting.
@@ -49,3 +53,4 @@ If Render logs a permission error for `/var/data`, it is likely running an older
 - `public/index.html` — responsive binder interface and browser-side planning/sync logic.
 - `public/sw.js` — offline cache for the static binder shell; API data is never cached there.
 - `render.yaml` — Render free web service and managed database environment variables.
+- `schema.sql` — optional TiDB-compatible table schema; not used by the current server backend.

@@ -486,7 +486,7 @@
           </section>
           <section class="content-page" id="page-edit">
             <h1 class="page-heading">edit goals</h1>
-            <p class="quiet page-subtitle">what you have done stays done.</p>
+            <p class="quiet page-subtitle">changing a goal updates its plan; completed work stays done.</p>
             <div id="edit-goals"></div>
             <div class="save-row">
               <span class="quiet" id="edit-note">your photos stay private to your account.</span>
@@ -689,17 +689,45 @@
         }
         function makePlan(goalId, name, deadline = "december") {
           const definition = GOAL_DEFS.find((item) => item.id === goalId);
-          const actionMonths = ACTIONS[goalId] || ACTIONS.arts;
+          const usesBuiltInPlan = definition && name.trim().toLowerCase() === definition.name.toLowerCase();
+          const customStages = [
+            ["begin with a clear first step", "take a first step"],
+            ["build a steady routine", "practice one small part"],
+            ["focus on the foundations", "strengthen one basic skill"],
+            ["make consistency easier", "fit in a short session"],
+            ["explore a new approach", "try a different approach"],
+            ["review what is working", "repeat one useful step"],
+            ["take on a slightly bigger challenge", "try a more challenging step"],
+            ["strengthen an area that needs practice", "work on one area to improve"],
+            ["put your learning into practice", "apply what you have learned"],
+            ["refine your approach", "make one thoughtful improvement"],
+            ["bring the pieces together", "complete one meaningful step"],
+            ["reflect and celebrate your progress", "choose a next step to carry forward"]
+          ];
           return MONTHS.map((month, index) => ({
             month,
-            focus: definition ? definition.focus[index] : `make steady progress with ${name}`,
-            actions: actionMonths[index].map(([text, minutes, shortText], actionIndex) => ({
-              index: actionIndex,
-              text,
-              minutes,
-              shortText,
-              shortMinutes: 5
-            }))
+            focus: usesBuiltInPlan
+              ? definition.focus[index]
+              : `${customStages[index][0]} for your goal: ${name}`,
+            actions: usesBuiltInPlan
+              ? ACTIONS[goalId].map(([text, minutes, shortText], actionIndex) => ({
+                index: actionIndex,
+                text,
+                minutes,
+                shortText,
+                shortMinutes: 5
+              }))
+              : [
+                [`${customStages[index][1]} toward your goal: ${name}`, 15, "take one small step"],
+                [`set aside focused time for your goal: ${name}`, 15, "spend five minutes on it"],
+                [`note one thing you learned while working toward your goal: ${name}`, 10, "write one quick note"]
+              ].map(([text, minutes, shortText], actionIndex) => ({
+                index: actionIndex,
+                text,
+                minutes,
+                shortText,
+                shortMinutes: 5
+              }))
           })).slice(0, Math.max(1, MONTHS.indexOf(deadline) + 1));
         }
         function makeDefaultState() {
@@ -846,6 +874,10 @@
         function progressFor(goalId, monthIndex) {
           return new Set((((state.progress || {})[goalId] || {})[String(monthIndex)]) || []);
         }
+        function dateRotation(date, length) {
+          const offset = localDateDiff("2027-01-01", date) % length;
+          return (offset + length) % length;
+        }
         function ensureCursor(goal, date) {
           const lastMonth = Math.max(0, goal.plan.length - 1);
           const calendarMonth = Math.min(monthIndexForDate(date), lastMonth);
@@ -863,16 +895,53 @@
           }
           return "0000-00-00";
         }
+        function rotatedGoalOrder(date) {
+          const length = state.goals.length;
+          const offset = dateRotation(date, length);
+          return new Map(state.goals.map((goal, index) => [
+            goal.id,
+            (index - offset + length) % length
+          ]));
+        }
         function recoveryGoals(date) {
+          const order = rotatedGoalOrder(date);
           return state.goals.filter((goal) => goal.retry && goal.retry.active)
-            .sort((a, b) => lastTouchedDate(a.id, date).localeCompare(lastTouchedDate(b.id, date)));
+            .sort((a, b) => lastTouchedDate(a.id, date).localeCompare(lastTouchedDate(b.id, date))
+              || order.get(a.id) - order.get(b.id));
+        }
+        function taskKey(action) {
+          return `${action.goalId}:${action.monthIndex}:${action.actionIndex}`;
+        }
+        function pendingActions(date) {
+          const pending = new Map();
+          for (const previousDate of Object.keys(state.days).filter((key) => key < date).sort()) {
+            const day = state.days[previousDate];
+            for (const action of day.actions || []) {
+              if (action.done || progressFor(action.goalId, action.monthIndex).has(action.actionIndex)) continue;
+              const key = taskKey(action);
+              if (!pending.has(key)) {
+                pending.set(key, {
+                  ...action,
+                  carriedFromDate: action.carriedFromDate || previousDate,
+                  carryoverSince: action.carryoverSince || previousDate
+                });
+              }
+            }
+          }
+          return [...pending.values()].sort((a, b) =>
+            a.carryoverSince.localeCompare(b.carryoverSince)
+          );
         }
         function chooseAction(goal, date) {
           ensureCursor(goal, date);
           const plan = goal.plan[goal.cursor];
           const completed = progressFor(goal.id, goal.cursor);
           const options = plan.actions;
-          const action = options.find((item) => !completed.has(item.index)) || options[0];
+          const goalIndex = Math.max(0, state.goals.findIndex((item) => item.id === goal.id));
+          const startIndex = (dateRotation(date, options.length) + goalIndex) % options.length;
+          const action = Array.from({ length: options.length }, (_, index) =>
+            options[(startIndex + index) % options.length]
+          ).find((item) => !completed.has(item.index)) || options[startIndex];
           const recovery = Boolean(goal.retry && goal.retry.active);
           return {
             id: `${goal.id}-${goal.cursor}-${action.index}`,
@@ -888,27 +957,92 @@
           };
         }
         function createDay(date) {
+          const carryovers = pendingActions(date).slice(0, 3).map((action) => ({
+            ...action,
+            done: false
+          }));
+          const carriedGoalIds = new Set(carryovers.map((action) => action.goalId));
           const recovery = recoveryGoals(date);
+          const order = rotatedGoalOrder(date);
           const selected = [];
           for (const goal of recovery) {
-            if (selected.length >= 3) break;
+            if (selected.length >= 3 - carryovers.length) break;
+            if (carriedGoalIds.has(goal.id)) continue;
             selected.push(goal);
           }
-          const untouched = state.goals.filter((goal) => !selected.some((item) => item.id === goal.id));
-          untouched.sort((a, b) => lastTouchedDate(a.id, date).localeCompare(lastTouchedDate(b.id, date)));
+          const untouched = state.goals.filter((goal) =>
+            !carriedGoalIds.has(goal.id) && !selected.some((item) => item.id === goal.id)
+          );
+          untouched.sort((a, b) => lastTouchedDate(a.id, date).localeCompare(lastTouchedDate(b.id, date))
+            || order.get(a.id) - order.get(b.id));
           for (const goal of untouched) {
-            if (selected.length >= 3) break;
+            if (selected.length >= 3 - carryovers.length) break;
             selected.push(goal);
           }
           return {
             createdAt: new Date().toISOString(),
-            actions: selected.slice(0, 3).map((goal) => chooseAction(goal, date)),
+            planVersion: 2,
+            actions: [...carryovers, ...selected.map((goal) => chooseAction(goal, date))],
             closed: false
           };
         }
+        function reconcileCarryovers(date, day) {
+          const pending = pendingActions(date).slice(0, 3);
+          const completed = (day.actions || []).filter((action) => action.done);
+          const completedKeys = new Set(completed.map(taskKey));
+          const existingCarryovers = new Map((day.actions || [])
+            .filter((action) => action.carriedFromDate)
+            .map((action) => [taskKey(action), action]));
+          const carried = pending.filter((action) => !completedKeys.has(taskKey(action)))
+            .map((action) => {
+              const existing = existingCarryovers.get(taskKey(action));
+              if (existing && existing.carryoverSince === action.carryoverSince) return existing;
+              return { ...action, done: false };
+            });
+          const carriedKeys = new Set(carried.map(taskKey));
+          const carriedGoalIds = new Set(carried.map((action) => action.goalId));
+          const fresh = (day.actions || []).filter((action) =>
+            !action.done
+            && !action.carriedFromDate
+            && !carriedKeys.has(taskKey(action))
+            && !carriedGoalIds.has(action.goalId)
+          );
+          const actions = [...completed, ...carried];
+          const usedGoals = new Set(actions.map((action) => action.goalId));
+          const usedTasks = new Set(actions.map(taskKey));
+          const candidates = [...fresh];
+          if (actions.length + candidates.length < 3) {
+            candidates.push(...createDay(date).actions.filter((action) => !action.carriedFromDate));
+          }
+          for (const action of candidates) {
+            if (actions.length >= 3) break;
+            if (usedGoals.has(action.goalId) || usedTasks.has(taskKey(action))) continue;
+            actions.push(action);
+            usedGoals.add(action.goalId);
+            usedTasks.add(taskKey(action));
+          }
+          const changed = actions.length !== (day.actions || []).length
+            || actions.some((action, index) => action !== day.actions[index]);
+          if (changed) day.actions = actions;
+          return changed;
+        }
         function getDay(date) {
+          let changed = false;
           if (!state.days[date]) {
             state.days[date] = createDay(date);
+            changed = true;
+          } else {
+            const day = state.days[date];
+            if (day.planVersion !== 2 && date >= localDate() && !day.closed
+              && !(day.actions || []).some((action) => action.done)) {
+              const refreshed = createDay(date);
+              refreshed.createdAt = day.createdAt;
+              state.days[date] = refreshed;
+              changed = true;
+            }
+          }
+          if (!state.days[date].closed && reconcileCarryovers(date, state.days[date])) changed = true;
+          if (changed) {
             state.days = { ...state.days };
             saveLocal();
           }
@@ -1393,8 +1527,9 @@
         });
         $("#save-goals").addEventListener("click", () => {
           const today = localDate();
+          const changedGoalIds = new Set();
+          const edits = [];
           for (const goal of state.goals) {
-            const oldName = goal.name;
             const nameInput = $(`[data-name="${goal.id}"]`);
             const deadlineInput = $(`[data-deadline="${goal.id}"]`);
             const nextName = nameInput.value.trim().toLowerCase();
@@ -1403,21 +1538,43 @@
               nameInput.focus();
               return;
             }
-            const changedName = nextName !== oldName;
+            edits.push({ goal, nextName, nextDeadline: deadlineInput.value });
+          }
+          let changedCount = 0;
+          for (const { goal, nextName, nextDeadline } of edits) {
+            const changedName = nextName !== goal.name;
+            const changedDeadline = nextDeadline !== goal.deadline;
+            if (!changedName && !changedDeadline) continue;
             const previousPlan = goal.plan;
             goal.name = nextName;
-            goal.deadline = deadlineInput.value;
-            const newPlan = makePlan(goal.id, goal.name, goal.deadline);
-            goal.plan = newPlan;
-            goal.cursor = Math.min(goal.cursor || 0, newPlan.length - 1);
-            ensureCursor(goal, today);
-            goal.plan = newPlan.map((month, index) => index < goal.cursor && previousPlan[index] ? previousPlan[index] : month);
+            goal.deadline = nextDeadline;
+            if (changedName || changedDeadline) {
+              const newPlan = makePlan(goal.id, goal.name, goal.deadline);
+              goal.cursor = Math.min(goal.cursor || 0, newPlan.length - 1);
+              ensureCursor(goal, today);
+              goal.plan = newPlan.map((month, index) => index < goal.cursor && previousPlan[index] ? previousPlan[index] : month);
+            }
             goal.updatedAt = new Date().toISOString();
-            logAt(`${goal.name}'s plan was rebuilt from today; completed work stays. ${changedName ? "if this is a different goal, ask in chat for new milestones." : "the goal was reviewed and updated."}`, today);
+            changedGoalIds.add(goal.id);
+            changedCount++;
+            logAt(`${goal.name}'s plan was updated. completed work stays done.`, today);
+          }
+          if (!changedCount) {
+            toast("no goal changes to save");
+            return;
+          }
+          for (const [date, day] of Object.entries(state.days).sort(([first], [second]) => first.localeCompare(second))) {
+            if (date < today || day.closed) continue;
+            day.actions = day.actions.map((action) => {
+              if (!changedGoalIds.has(action.goalId) || action.done || action.carriedFromDate) return action;
+              return chooseAction(goalById(action.goalId), date);
+            });
+            day.planVersion = 2;
           }
           saveLocal();
           render();
-          toast("goals saved; your plan starts fresh from today");
+          renderToday();
+          toast("goals saved; the cover and daily view are updated");
         });
         $("#previous-day").addEventListener("click", () => navigateDate(-1));
         $("#next-day").addEventListener("click", () => navigateDate(1));
